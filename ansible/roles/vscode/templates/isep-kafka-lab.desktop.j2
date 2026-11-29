@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=ISEP Kafka Lab (VS Code)
+Comment=Open the ISEP Apache Kafka Java Lab in Visual Studio Code
+Exec=/usr/bin/code {{ vscode_lab_project_dir }}{{ (' ' ~ vscode_lab_startup_file) if (vscode_lab_startup_file | default('') | length > 0) else '' }}
+Icon=vscode
+Terminal=false
+Categories=Development;IDE;
+StartupNotify=true

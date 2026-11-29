@@ -1,0 +1,27 @@
+---
+- name: Ensure prerequisite packages (git, unzip, gvfs, Java) are installed
+  ansible.builtin.apt:
+    name:
+      - git
+      - unzip
+      - gvfs
+      - libglib2.0-bin
+      - "{{ vscode_java_package }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+
+- name: Configure swap file when enabled
+  ansible.builtin.import_tasks: swap.yml
+  when: vscode_swap_enabled | bool
+
+- name: Install Gradle {{ vscode_gradle_version }}
+  ansible.builtin.import_tasks: gradle.yml
+
+- name: Install Visual Studio Code and Java extensions
+  ansible.builtin.import_tasks: vscode.yml
+
+- name: Prepare student lab workspace and Desktop shortcut
+  ansible.builtin.import_tasks: workspace.yml

@@ -8,14 +8,16 @@ This Ansible setup provisions low-cost AWS **EC2 Spot** Ubuntu 24.04 LTS instanc
 
 | File / Role | Purpose |
 |---|---|
-| [`site.yml`](site.yml) | End-to-end deployment: runs `provision_ec2.yml`, `install_dcv.yml`, and `install_kafka.yml` |
+| [`site.yml`](site.yml) | End-to-end deployment: runs `provision_ec2.yml`, `install_dcv.yml`, `install_kafka.yml`, and `install_vscode.yml` |
 | [`provision_ec2.yml`](provision_ec2.yml) | Provisions Security Group, Spot Launch Template, EC2 Spot instance(s), writes `inventory/inventory`, and waits for SSH |
 | [`install_dcv.yml`](install_dcv.yml) | Standalone playbook installing XFCE/MATE + Google Chrome + Amazon DCV on hosts in `[isep-kafka]` |
 | [`install_kafka.yml`](install_kafka.yml) | Standalone playbook installing OpenJDK 21 + Apache Kafka 4.4.0 (KRaft controller + 3 brokers) + Prometheus 3.16.0 / JMX Exporter on hosts in `[isep-kafka]` |
+| [`install_vscode.yml`](install_vscode.yml) | Standalone playbook installing 2 GB swap, Gradle 8.14.3, VS Code + Java Extension Pack, and the student lab workspace on hosts in `[isep-kafka]` |
 | [`destroy_ec2.yml`](destroy_ec2.yml) | Terminates tagged EC2 Spot instance(s) and removes Launch Template, Security Group, and generated inventory |
 | `roles/ec2_spot` | Declarative AWS EC2 Spot provisioning & teardown using `amazon.aws` |
 | `roles/dcv` | Idempotent Ubuntu 24.04 desktop + Amazon DCV setup (`ansible.builtin` only) |
 | `roles/kafka` | Idempotent Apache Kafka 4.4.0 KRaft cluster (`kafka-controller` on `9099` + `kafka-1`/`kafka-2`/`kafka-3` on `9092`/`9093`/`9094`) + Prometheus (`9090`) & JMX Exporter (`9192`–`9194`, `9199`) |
+| `roles/vscode` | Idempotent VS Code + Java Pack + Gradle 8.14.3 + 2 GB swap + `isep-kafka-lab` workspace & Desktop shortcut |
 
 ### Prerequisites
 

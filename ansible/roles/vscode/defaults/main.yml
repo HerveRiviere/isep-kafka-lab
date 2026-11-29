@@ -1,0 +1,35 @@
+---
+# Target Linux user for VS Code settings, extensions, and lab workspace
+vscode_user: "{{ dcv_user | default('ubuntu') }}"
+
+# Swap file (recommended on 4 GB RAM instances such as t3.medium)
+vscode_swap_enabled: true
+vscode_swap_file: /swapfile
+vscode_swap_size_mb: 2048
+
+# VS Code download configuration (supports x86_64 and aarch64)
+vscode_deb_arch: "{{ 'arm64' if ansible_facts['architecture'] == 'aarch64' else 'x64' }}"
+vscode_download_url: "https://code.visualstudio.com/sha/download?build=stable&os=linux-deb-{{ vscode_deb_arch }}"
+
+# Disable GPU hardware acceleration for smoother rendering on CPU-only EC2 / Xdcv
+vscode_disable_gpu: true
+
+# VS Code extensions for the Java Kafka lab
+vscode_extensions:
+  - vscjava.vscode-java-pack
+
+# Java & Gradle configuration for lab/isep-kafka
+vscode_java_package: openjdk-21-jdk-headless
+vscode_java_arch: "{{ 'arm64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}"
+vscode_java_home: "/usr/lib/jvm/java-21-openjdk-{{ vscode_java_arch }}"
+vscode_gradle_version: "8.14.3"
+vscode_gradle_download_url: "https://services.gradle.org/distributions/gradle-{{ vscode_gradle_version }}-bin.zip"
+vscode_gradle_home: /opt/gradle
+
+# Student lab repository
+vscode_lab_repo_url: "https://github.com/HerveRiviere/isep-kafka-lab.git"
+vscode_lab_repo_branch: master
+vscode_lab_repo_dir: "/home/{{ vscode_user }}/isep-kafka-lab"
+vscode_lab_project_dir: "{{ vscode_lab_repo_dir }}/lab/isep-kafka"
+vscode_lab_startup_file: "{{ vscode_lab_project_dir }}/src/main/java/edu/isep/ii3502/kafka/BasicProducer.java"
+vscode_prewarm_gradle_cache: true

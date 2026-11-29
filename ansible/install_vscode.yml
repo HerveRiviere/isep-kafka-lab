@@ -1,0 +1,7 @@
+---
+- name: Install Visual Studio Code, Gradle, and ISEP Kafka Lab workspace
+  hosts: isep-kafka
+  become: true
+
+  roles:
+    - vscode

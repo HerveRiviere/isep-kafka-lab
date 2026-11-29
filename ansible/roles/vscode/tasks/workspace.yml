@@ -1,0 +1,156 @@
+---
+- name: Check if student lab repository already exists
+  ansible.builtin.stat:
+    path: "{{ vscode_lab_repo_dir }}/.git"
+  register: vscode_lab_repo_stat
+
+- name: Clone isep-kafka-lab repository for {{ vscode_user }}
+  ansible.builtin.command: >-
+    runuser -u {{ vscode_user }} --
+    git clone --branch {{ vscode_lab_repo_branch }}
+    {{ vscode_lab_repo_url }} {{ vscode_lab_repo_dir }}
+  when: not vscode_lab_repo_stat.stat.exists
+  changed_when: true
+
+- name: Check if runtime dependency JARs are already exported to lib/
+  ansible.builtin.find:
+    paths: "{{ vscode_lab_project_dir }}/lib"
+    patterns: "*.jar"
+  register: vscode_lab_lib_jars
+  failed_when: false
+
+- name: Export Gradle runtime dependencies to lib/ and precompile classes into bin/
+  when: (vscode_prewarm_gradle_cache | bool) and ((vscode_lab_lib_jars.matched | default(0)) == 0)
+  block:
+    - name: Create temporary Gradle init script to export runtimeClasspath JARs
+      ansible.builtin.copy:
+        dest: /tmp/export-gradle-libs.gradle
+        mode: "0644"
+        content: |
+          allprojects {
+              afterEvaluate {
+                  tasks.register("exportRuntimeLibs", Copy) {
+                      from configurations.runtimeClasspath
+                      into "${projectDir}/lib"
+                  }
+              }
+          }
+
+    - name: Resolve build.gradle dependencies into lib/ using Gradle (one-time)
+      ansible.builtin.command: >-
+        runuser -u {{ vscode_user }} --
+        {{ vscode_gradle_home }}/bin/gradle --no-daemon
+        --init-script /tmp/export-gradle-libs.gradle exportRuntimeLibs
+      args:
+        chdir: "{{ vscode_lab_project_dir }}"
+      changed_when: true
+
+    - name: Clean up temporary Gradle init script
+      ansible.builtin.file:
+        path: /tmp/export-gradle-libs.gradle
+        state: absent
+
+    - name: Precompile all lab Java classes into bin/ for instant first Run in VS Code
+      ansible.builtin.shell: |
+        set -euo pipefail
+        mkdir -p "{{ vscode_lab_project_dir }}/bin"
+        chown "{{ vscode_user }}:{{ vscode_user }}" "{{ vscode_lab_project_dir }}/bin"
+        runuser -u "{{ vscode_user }}" -- bash -c '
+          cd "{{ vscode_lab_project_dir }}"
+          "{{ vscode_java_home }}/bin/javac" -d bin -cp "lib/*" $(find src/main/java -name "*.java")
+        '
+      args:
+        executable: /bin/bash
+      changed_when: true
+
+- name: List exported runtime JARs in lib/
+  ansible.builtin.find:
+    paths: "{{ vscode_lab_project_dir }}/lib"
+    patterns: "*.jar"
+  register: vscode_lab_all_jars
+
+- name: Set sorted list of JAR filenames for Eclipse JDT classpath
+  ansible.builtin.set_fact:
+    vscode_lab_lib_jar_names: "{{ vscode_lab_all_jars.files | map(attribute='path') | map('basename') | sort | list }}"
+
+- name: Generate native Eclipse JDT .project file (instant VS Code import without Gradle daemon)
+  ansible.builtin.template:
+    src: eclipse-project.xml.j2
+    dest: "{{ vscode_lab_project_dir }}/.project"
+    owner: "{{ vscode_user }}"
+    group: "{{ vscode_user }}"
+    mode: "0644"
+
+- name: Generate native Eclipse JDT .classpath file referencing lib/*.jar and bin/
+  ansible.builtin.template:
+    src: eclipse-classpath.xml.j2
+    dest: "{{ vscode_lab_project_dir }}/.classpath"
+    owner: "{{ vscode_user }}"
+    group: "{{ vscode_user }}"
+    mode: "0644"
+
+- name: Ensure workspace .vscode directory exists
+  ansible.builtin.file:
+    path: "{{ vscode_lab_project_dir }}/.vscode"
+    state: directory
+    owner: "{{ vscode_user }}"
+    group: "{{ vscode_user }}"
+    mode: "0755"
+
+- name: Deploy preconfigured launch.json for all lab Java classes (with Stop/Restart toolbar)
+  ansible.builtin.template:
+    src: launch.json.j2
+    dest: "{{ vscode_lab_project_dir }}/.vscode/launch.json"
+    owner: "{{ vscode_user }}"
+    group: "{{ vscode_user }}"
+    mode: "0644"
+
+- name: Exclude generated IDE/build files locally in .git/info/exclude
+  ansible.builtin.blockinfile:
+    path: "{{ vscode_lab_repo_dir }}/.git/info/exclude"
+    marker: "# {mark} ANSIBLE MANAGED VSCODE LAB FILES"
+    block: |
+      lab/isep-kafka/.project
+      lab/isep-kafka/.classpath
+      lab/isep-kafka/.gradle/
+      lab/isep-kafka/.vscode/
+      lab/isep-kafka/bin/
+      lab/isep-kafka/lib/
+    create: true
+    owner: "{{ vscode_user }}"
+    group: "{{ vscode_user }}"
+    mode: "0644"
+
+- name: Ensure Desktop directory exists for {{ vscode_user }}
+  ansible.builtin.file:
+    path: "/home/{{ vscode_user }}/Desktop"
+    state: directory
+    owner: "{{ vscode_user }}"
+    group: "{{ vscode_user }}"
+    mode: "0755"
+
+- name: Create Desktop shortcut to open ISEP Kafka Lab in VS Code
+  ansible.builtin.template:
+    src: isep-kafka-lab.desktop.j2
+    dest: "/home/{{ vscode_user }}/Desktop/ISEP-Kafka-Lab.desktop"
+    owner: "{{ vscode_user }}"
+    group: "{{ vscode_user }}"
+    mode: "0755"
+  register: vscode_desktop_shortcut
+
+- name: Mark XFCE Desktop shortcut as trusted (metadata::xfce-exe-checksum)
+  ansible.builtin.shell: |
+    set -euo pipefail
+    DESKTOP_FILE="/home/{{ vscode_user }}/Desktop/ISEP-Kafka-Lab.desktop"
+    SHA=$(sha256sum "$DESKTOP_FILE" | awk '{print $1}')
+    UID_NUM=$(id -u "{{ vscode_user }}")
+    if [ -S "/run/user/${UID_NUM}/bus" ]; then
+      runuser -u "{{ vscode_user }}" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/${UID_NUM}/bus" \
+        gio set -t string "$DESKTOP_FILE" metadata::xfce-exe-checksum "$SHA"
+    else
+      runuser -u "{{ vscode_user }}" -- dbus-run-session -- \
+        gio set -t string "$DESKTOP_FILE" metadata::xfce-exe-checksum "$SHA"
+    fi
+  args:
+    executable: /bin/bash
+  changed_when: vscode_desktop_shortcut.changed

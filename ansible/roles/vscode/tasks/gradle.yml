@@ -1,0 +1,26 @@
+---
+- name: Check if Gradle {{ vscode_gradle_version }} is already extracted
+  ansible.builtin.stat:
+    path: "/opt/gradle-{{ vscode_gradle_version }}/bin/gradle"
+  register: vscode_gradle_stat
+
+- name: Download and extract Gradle {{ vscode_gradle_version }}
+  ansible.builtin.unarchive:
+    src: "{{ vscode_gradle_download_url }}"
+    dest: /opt
+    remote_src: true
+  when: not vscode_gradle_stat.stat.exists
+
+- name: Link {{ vscode_gradle_home }} to Gradle {{ vscode_gradle_version }}
+  ansible.builtin.file:
+    src: "/opt/gradle-{{ vscode_gradle_version }}"
+    dest: "{{ vscode_gradle_home }}"
+    state: link
+
+- name: Add Gradle to system PATH
+  ansible.builtin.copy:
+    dest: /etc/profile.d/gradle.sh
+    content: "export GRADLE_HOME={{ vscode_gradle_home }}\nexport PATH={{ vscode_gradle_home }}/bin:$PATH\n"
+    owner: root
+    group: root
+    mode: "0644"
