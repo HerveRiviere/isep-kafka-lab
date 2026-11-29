@@ -19,6 +19,7 @@ kafka_cluster_id_file: /etc/kafka/cluster.id
 kafka_controller_node_id: 100
 kafka_controller_host: localhost
 kafka_controller_port: 9099
+kafka_controller_metrics_port: 9199
 kafka_controller_data_dir: /var/kafka-controller
 kafka_controller_log_dir: /var/log/kafka-controller
 kafka_controller_heap_opts: "-Xmx256m -Xms128m"
@@ -29,10 +30,13 @@ kafka_broker_heap_opts: "-Xmx384m -Xms256m"
 kafka_brokers:
   - id: 1
     port: 9092
+    metrics_port: 9192
   - id: 2
     port: 9093
+    metrics_port: 9193
   - id: 3
     port: 9094
+    metrics_port: 9194
 
 # Lab-friendly internal topic & group coordinator defaults
 kafka_num_partitions: 1
@@ -45,3 +49,21 @@ kafka_log_segment_bytes: 1073741824
 
 # Computed static KRaft quorum voters string
 kafka_controller_quorum_voters: "{{ kafka_controller_node_id }}@{{ kafka_controller_host }}:{{ kafka_controller_port }}"
+
+# Prometheus & JMX Exporter monitoring configuration
+kafka_enable_prometheus: true
+prometheus_version: "3.16.0"
+prometheus_arch: "{{ 'arm64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}"
+prometheus_download_url: "https://github.com/prometheus/prometheus/releases/download/v{{ prometheus_version }}/prometheus-{{ prometheus_version }}.linux-{{ prometheus_arch }}.tar.gz"
+prometheus_user: prometheus
+prometheus_group: prometheus
+prometheus_home: /opt/prometheus
+prometheus_config_dir: /etc/prometheus
+prometheus_data_dir: /var/prometheus
+prometheus_log_dir: /var/log/prometheus
+prometheus_port: 9090
+
+jmx_exporter_version: "1.7.0"
+jmx_exporter_dir: /opt/prometheus-jmx-exporter
+jmx_exporter_jar: "{{ jmx_exporter_dir }}/jmx_prometheus_javaagent.jar"
+jmx_exporter_download_url: "https://github.com/prometheus/jmx_exporter/releases/download/{{ jmx_exporter_version }}/jmx_prometheus_javaagent-{{ jmx_exporter_version }}.jar"

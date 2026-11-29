@@ -61,6 +61,10 @@
     group: "{{ kafka_group }}"
     mode: "0755"
 
+- name: Install Prometheus and JMX Exporter when enabled
+  ansible.builtin.include_tasks: prometheus.yml
+  when: kafka_enable_prometheus | bool
+
 - name: Check if KRaft cluster ID file already exists
   ansible.builtin.stat:
     path: "{{ kafka_cluster_id_file }}"
@@ -100,7 +104,7 @@
     loop_var: kafka_broker
     label: "kafka-{{ kafka_broker.id }} (port {{ kafka_broker.port }})"
 
-- name: Flush Kafka handlers before verifying cluster health
+- name: Flush Kafka and Prometheus handlers before verifying cluster health
   ansible.builtin.meta: flush_handlers
 
 - name: Wait for all Kafka brokers to listen on their client ports
@@ -112,6 +116,14 @@
   loop: "{{ kafka_brokers }}"
   loop_control:
     label: "kafka-{{ item.id }} ({{ kafka_broker_host }}:{{ item.port }})"
+
+- name: Wait for Prometheus UI port ({{ prometheus_port }}) to become reachable
+  ansible.builtin.wait_for:
+    host: localhost
+    port: "{{ prometheus_port }}"
+    timeout: 60
+    state: started
+  when: kafka_enable_prometheus | bool
 
 - name: Verify KRaft metadata quorum status
   ansible.builtin.command: >-
@@ -136,11 +148,12 @@
     - kafka_cluster_endpoints.rc == 0
     - (kafka_cluster_endpoints.stdout_lines | length) >= (kafka_brokers | length + 1)
 
-- name: Display Kafka KRaft cluster summary
+- name: Display Kafka KRaft cluster and monitoring summary
   ansible.builtin.debug:
     msg:
       - "Apache Kafka version : {{ kafka_version }} (KRaft dedicated controller + {{ kafka_brokers | length }} brokers)"
       - "Cluster ID           : {{ kafka_cluster_id }}"
       - "Controller           : {{ kafka_controller_host }}:{{ kafka_controller_port }} (node.id={{ kafka_controller_node_id }}, service=kafka-controller)"
       - "Bootstrap servers    : {{ kafka_brokers | map(attribute='port') | map('regex_replace', '^(.*)$', kafka_broker_host ~ ':\\1') | join(',') }}"
+      - "Prometheus UI        : {{ 'http://localhost:' ~ (prometheus_port | string) ~ ' (v' ~ prometheus_version ~ ', JMX exporter v' ~ jmx_exporter_version ~ ')' if (kafka_enable_prometheus | bool) else 'disabled' }}"
       - "Endpoints            : {{ kafka_cluster_endpoints.stdout_lines }}"

@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: 'kafka'
+    static_configs:
+      - targets:
+{% for broker in kafka_brokers %}
+          - '{{ kafka_broker_host }}:{{ broker.metrics_port }}'
+{% endfor %}
+          - '{{ kafka_controller_host }}:{{ kafka_controller_metrics_port }}'

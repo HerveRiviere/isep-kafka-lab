@@ -1,0 +1,18 @@
+[Unit]
+Description=Prometheus monitoring server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ prometheus_user }}
+Group={{ prometheus_group }}
+ExecStart={{ prometheus_home }}/prometheus --web.listen-address=127.0.0.1:{{ prometheus_port }} --storage.tsdb.path={{ prometheus_data_dir }} --config.file={{ prometheus_config_dir }}/prometheus.yml
+StandardOutput=append:{{ prometheus_log_dir }}/prometheus.log
+StandardError=append:{{ prometheus_log_dir }}/prometheus.log
+Restart=on-failure
+RestartSec=10s
+TimeoutStopSec=120s
+
+[Install]
+WantedBy=multi-user.target

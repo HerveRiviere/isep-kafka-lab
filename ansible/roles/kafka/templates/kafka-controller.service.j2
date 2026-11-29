@@ -9,6 +9,9 @@ User={{ kafka_user }}
 Group={{ kafka_group }}
 Environment="KAFKA_HEAP_OPTS={{ kafka_controller_heap_opts }}"
 Environment="LOG_DIR={{ kafka_controller_log_dir }}"
+{% if kafka_enable_prometheus | bool %}
+Environment="KAFKA_OPTS=-javaagent:{{ jmx_exporter_jar }}={{ kafka_controller_metrics_port }}:{{ kafka_config_dir }}/kafka-controller-jmx-exporter.json"
+{% endif %}
 ExecStart={{ kafka_home }}/bin/kafka-server-start.sh {{ kafka_config_dir }}/controller.properties
 StandardOutput=append:{{ kafka_controller_log_dir }}/kafka-controller.log
 StandardError=append:{{ kafka_controller_log_dir }}/kafka-controller.log

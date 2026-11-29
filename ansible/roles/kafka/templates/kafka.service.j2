@@ -9,6 +9,9 @@ User={{ kafka_user }}
 Group={{ kafka_group }}
 Environment="KAFKA_HEAP_OPTS={{ kafka_broker_heap_opts }}"
 Environment="LOG_DIR=/var/log/kafka-{{ kafka_broker.id }}"
+{% if kafka_enable_prometheus | bool %}
+Environment="KAFKA_OPTS=-javaagent:{{ jmx_exporter_jar }}={{ kafka_broker.metrics_port }}:{{ kafka_config_dir }}/kafka-{{ kafka_broker.id }}-jmx-exporter.json"
+{% endif %}
 ExecStart={{ kafka_home }}/bin/kafka-server-start.sh {{ kafka_config_dir }}/kafka-{{ kafka_broker.id }}.properties
 StandardOutput=append:/var/log/kafka-{{ kafka_broker.id }}/kafka.log
 StandardError=append:/var/log/kafka-{{ kafka_broker.id }}/kafka.log

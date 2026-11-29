@@ -19,6 +19,18 @@
     mode: "0644"
   notify: "Restart kafka-{{ kafka_broker.id }}"
 
+- name: Deploy JMX Exporter configuration for kafka-{{ kafka_broker.id }}
+  ansible.builtin.template:
+    src: kafka_jmx.json.j2
+    dest: "{{ kafka_config_dir }}/kafka-{{ kafka_broker.id }}-jmx-exporter.json"
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: "0644"
+  vars:
+    kafka_jmx_node_id: "{{ kafka_broker.id }}"
+  when: kafka_enable_prometheus | bool
+  notify: "Restart kafka-{{ kafka_broker.id }}"
+
 - name: Format KRaft storage directory for kafka-{{ kafka_broker.id }}
   ansible.builtin.command: >-
     runuser -u {{ kafka_user }} --

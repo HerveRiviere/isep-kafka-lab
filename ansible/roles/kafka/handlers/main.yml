@@ -1,4 +1,10 @@
 ---
+- name: Restart prometheus
+  ansible.builtin.systemd:
+    name: prometheus
+    daemon_reload: true
+    state: restarted
+
 - name: Restart kafka-controller
   ansible.builtin.systemd:
     name: kafka-controller
