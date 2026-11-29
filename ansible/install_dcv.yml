@@ -16,7 +16,3 @@
 
   roles:
     - dcv
-    # Planned for next iteration (Ubuntu 24.04 migration):
-    # - common
-    # - kafka
-    # - misc

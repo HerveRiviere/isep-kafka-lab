@@ -1,21 +1,21 @@
 # Ansible Provisioning (`isep-kafka-lab`)
 
-## Amazon DCV Desktop on AWS EC2 Spot (Ubuntu 24.04 LTS)
+## Amazon DCV Desktop & Apache Kafka KRaft Cluster on AWS EC2 Spot (Ubuntu 24.04 LTS)
 
-This Ansible setup provisions low-cost AWS **EC2 Spot** Ubuntu 24.04 LTS instances (`x86_64` or `arm64`) and installs a lightweight Linux desktop (**XFCE** by default, or **MATE**) with **Amazon DCV** (`Xdcv` virtual session, HTTPS web viewer + QUIC/UDP for the native client) and **Google Chrome** (`.deb`, `x86_64` only).
-
-> **Roadmap**: The `kafka` role will be migrated to Ubuntu 24.04 and integrated into `install_dcv.yml` / `site.yml` in a subsequent step.
+This Ansible setup provisions low-cost AWS **EC2 Spot** Ubuntu 24.04 LTS instances (`x86_64` or `arm64`), installs a lightweight Linux desktop (**XFCE** by default, or **MATE**) with **Amazon DCV** (`Xdcv` virtual session, HTTPS web viewer + QUIC/UDP for the native client) and **Google Chrome** (`.deb`, `x86_64` only), and deploys an **Apache Kafka 4.4.0** cluster in **KRaft** mode (**1 dedicated controller** + **3 dedicated brokers** on ports `9092`, `9093`, `9094`).
 
 ### Playbooks & Roles Overview
 
 | File / Role | Purpose |
 |---|---|
-| [`site.yml`](site.yml) | End-to-end deployment: runs `provision_ec2.yml` then `install_dcv.yml` |
+| [`site.yml`](site.yml) | End-to-end deployment: runs `provision_ec2.yml`, `install_dcv.yml`, and `install_kafka.yml` |
 | [`provision_ec2.yml`](provision_ec2.yml) | Provisions Security Group, Spot Launch Template, EC2 Spot instance(s), writes `inventory/inventory`, and waits for SSH |
 | [`install_dcv.yml`](install_dcv.yml) | Standalone playbook installing XFCE/MATE + Google Chrome + Amazon DCV on hosts in `[isep-kafka]` |
+| [`install_kafka.yml`](install_kafka.yml) | Standalone playbook installing OpenJDK 21 + Apache Kafka 4.4.0 (1 dedicated KRaft controller + 3 brokers) on hosts in `[isep-kafka]` |
 | [`destroy_ec2.yml`](destroy_ec2.yml) | Terminates tagged EC2 Spot instance(s) and removes Launch Template, Security Group, and generated inventory |
 | `roles/ec2_spot` | Declarative AWS EC2 Spot provisioning & teardown using `amazon.aws` |
 | `roles/dcv` | Idempotent Ubuntu 24.04 desktop + Amazon DCV setup (`ansible.builtin` only) |
+| `roles/kafka` | Idempotent Apache Kafka 4.4.0 KRaft cluster (`kafka-controller` on `9099` + `kafka-1`/`kafka-2`/`kafka-3` on `9092`/`9093`/`9094`) |
 
 ### Prerequisites
 
@@ -25,7 +25,7 @@ This Ansible setup provisions low-cost AWS **EC2 Spot** Ubuntu 24.04 LTS instanc
    pip install -r requirements.txt
    ansible-galaxy collection install -r requirements.yml
    ```
-   *(If you only run `install_dcv.yml` against existing instances, no external collection or `boto3` is needed.)*
+   *(If you only run `install_dcv.yml` or `install_kafka.yml` against existing instances, no external collection or `boto3` is needed.)*
 
 2. **Configure AWS credentials** (default region `eu-west-3`):
    ```bash
@@ -34,7 +34,7 @@ This Ansible setup provisions low-cost AWS **EC2 Spot** Ubuntu 24.04 LTS instanc
 
 ### Quick Start (End-to-End with EC2 Spot)
 
-1. **Provision Spot instance + install Amazon DCV in one command**:
+1. **Provision Spot instance + install Amazon DCV & Kafka KRaft cluster in one command**:
    ```bash
    cd ansible
    ansible-playbook site.yml
@@ -56,13 +56,20 @@ This Ansible setup provisions low-cost AWS **EC2 Spot** Ubuntu 24.04 LTS instanc
    - **Web browser** (Chrome, Edge, Firefox): `https://<EC2_PUBLIC_IP>:8443` *(accept the self-signed TLS certificate warning)*
    - **Native Amazon DCV client** (recommended for best fluidity over QUIC/UDP): `<EC2_PUBLIC_IP>:8443`
 
-3. **Clean up all AWS resources when done**:
+3. **Verify the Kafka KRaft cluster on the instance**:
+   ```bash
+   sudo systemctl status kafka-controller kafka-1 kafka-2 kafka-3
+   kafka-metadata-quorum.sh --bootstrap-server localhost:9092 describe --status
+   kafka-cluster.sh list-endpoints --bootstrap-server localhost:9092
+   ```
+
+4. **Clean up all AWS resources when done**:
    ```bash
    ansible-playbook destroy_ec2.yml
    ```
    *(Add `-e "ec2_key_name=isep-kafka-dcv-key" -e "ec2_delete_key_pair=true"` if you auto-created a temporary key pair.)*
 
-### Running Provisioning and Configuration Separately
+### Running Playbooks Separately
 
 - **Provision EC2 Spot only** (generates `inventory/inventory`):
   ```bash
@@ -73,10 +80,14 @@ This Ansible setup provisions low-cost AWS **EC2 Spot** Ubuntu 24.04 LTS instanc
   ansible all -m ping
   ansible-playbook install_dcv.yml
   ```
+- **Run Apache Kafka KRaft install only**:
+  ```bash
+  ansible-playbook install_kafka.yml
+  ```
 
 ### Useful Variable Overrides
 
-Defaults are defined in [`roles/ec2_spot/defaults/main.yml`](roles/ec2_spot/defaults/main.yml) and [`roles/dcv/defaults/main.yml`](roles/dcv/defaults/main.yml):
+Defaults are defined in [`roles/ec2_spot/defaults/main.yml`](roles/ec2_spot/defaults/main.yml), [`roles/dcv/defaults/main.yml`](roles/dcv/defaults/main.yml), and [`roles/kafka/defaults/main.yml`](roles/kafka/defaults/main.yml):
 
 - **Non-interactive DCV credentials**:
   ```bash

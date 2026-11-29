@@ -4,3 +4,6 @@
 
 - name: Install Amazon DCV desktop on provisioned instance(s)
   ansible.builtin.import_playbook: install_dcv.yml
+
+- name: Install Apache Kafka KRaft cluster on provisioned instance(s)
+  ansible.builtin.import_playbook: install_kafka.yml

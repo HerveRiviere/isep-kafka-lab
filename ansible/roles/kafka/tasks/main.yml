@@ -1,42 +1,146 @@
 ---
+- name: Install Java runtime required by Apache Kafka {{ kafka_version }}
+  ansible.builtin.apt:
+    name: "{{ kafka_java_package }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  environment:
+    DEBIAN_FRONTEND: noninteractive
 
-- name: Create kafka user
-  user: name=kafka append=yes state=present createhome=no
+- name: Ensure {{ kafka_group }} group exists
+  ansible.builtin.group:
+    name: "{{ kafka_group }}"
+    system: true
+    state: present
 
-- name: Create prometheus user
-  user: name=prometheus append=yes state=present createhome=no
+- name: Ensure {{ kafka_user }} system user exists
+  ansible.builtin.user:
+    name: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+    state: present
 
-- name: Download Kafka distribution
-  unarchive:
-    src: https://archive.apache.org/dist/kafka/{{ kafka_version }}/kafka_2.13-{{ kafka_version }}.tgz
-    dest: /opt/
-    remote_src: yes
-    owner: kafka
-    group: kafka
+- name: Check if Apache Kafka {{ kafka_version }} is already extracted
+  ansible.builtin.stat:
+    path: "{{ kafka_install_base_dir }}/kafka_{{ kafka_scala_version }}-{{ kafka_version }}/bin/kafka-server-start.sh"
+  register: kafka_dist_stat
 
-- name: Symbolic link
-  file:
-      src: /opt/kafka_2.13-{{ kafka_version }}
-      dest: /opt/kafka
-      state: link
-- name: apply permission due to https://github.com/ansible/ansible/issues/21537 bug
-  shell: chown -h kafka:kafka /opt/kafka
+- name: Download and extract Apache Kafka {{ kafka_version }}
+  ansible.builtin.unarchive:
+    src: "{{ kafka_download_url }}"
+    dest: "{{ kafka_install_base_dir }}"
+    remote_src: true
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+  when: not kafka_dist_stat.stat.exists
 
-- import_tasks: prometheus.yml
-- import_tasks: zookeeper.yml
-- include_tasks: kafka.yml
-  vars:
-    broker_id: 1
-    port: 9092
-    port_metrics: 9192
-- include_tasks: kafka.yml
-  vars:
-    broker_id: 2
-    port: 9093
-    port_metrics: 9193
+- name: Link {{ kafka_home }} to Apache Kafka {{ kafka_version }}
+  ansible.builtin.file:
+    src: "{{ kafka_install_base_dir }}/kafka_{{ kafka_scala_version }}-{{ kafka_version }}"
+    dest: "{{ kafka_home }}"
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    state: link
 
-- include_tasks: kafka.yml
-  vars:
-    broker_id: 3
-    port: 9094
-    port_metrics: 9194
+- name: Add Apache Kafka binaries to system PATH
+  ansible.builtin.copy:
+    dest: /etc/profile.d/kafka.sh
+    content: "export PATH={{ kafka_home }}/bin:$PATH\n"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Ensure Kafka configuration directory exists ({{ kafka_config_dir }})
+  ansible.builtin.file:
+    path: "{{ kafka_config_dir }}"
+    state: directory
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: "0755"
+
+- name: Check if KRaft cluster ID file already exists
+  ansible.builtin.stat:
+    path: "{{ kafka_cluster_id_file }}"
+  register: kafka_cluster_id_stat
+
+- name: Generate persistent KRaft cluster ID
+  ansible.builtin.command: "{{ kafka_home }}/bin/kafka-storage.sh random-uuid"
+  register: kafka_generated_cluster_id
+  changed_when: true
+  when: not kafka_cluster_id_stat.stat.exists
+
+- name: Save KRaft cluster ID to {{ kafka_cluster_id_file }}
+  ansible.builtin.copy:
+    content: "{{ kafka_generated_cluster_id.stdout | trim }}\n"
+    dest: "{{ kafka_cluster_id_file }}"
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: "0640"
+  when: not kafka_cluster_id_stat.stat.exists
+
+- name: Read persisted KRaft cluster ID
+  ansible.builtin.slurp:
+    src: "{{ kafka_cluster_id_file }}"
+  register: kafka_cluster_id_raw
+
+- name: Set kafka_cluster_id fact
+  ansible.builtin.set_fact:
+    kafka_cluster_id: "{{ kafka_cluster_id_raw.content | b64decode | trim }}"
+
+- name: Configure and start dedicated KRaft controller
+  ansible.builtin.import_tasks: controller.yml
+
+- name: Configure and start dedicated Kafka brokers
+  ansible.builtin.include_tasks: kafka.yml
+  loop: "{{ kafka_brokers }}"
+  loop_control:
+    loop_var: kafka_broker
+    label: "kafka-{{ kafka_broker.id }} (port {{ kafka_broker.port }})"
+
+- name: Flush Kafka handlers before verifying cluster health
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for all Kafka brokers to listen on their client ports
+  ansible.builtin.wait_for:
+    host: "{{ kafka_broker_host }}"
+    port: "{{ item.port }}"
+    timeout: 60
+    state: started
+  loop: "{{ kafka_brokers }}"
+  loop_control:
+    label: "kafka-{{ item.id }} ({{ kafka_broker_host }}:{{ item.port }})"
+
+- name: Verify KRaft metadata quorum status
+  ansible.builtin.command: >-
+    {{ kafka_home }}/bin/kafka-metadata-quorum.sh
+    --bootstrap-server {{ kafka_broker_host }}:{{ kafka_brokers[0].port }}
+    describe --status
+  register: kafka_quorum_status
+  changed_when: false
+  retries: 6
+  delay: 5
+  until: kafka_quorum_status.rc == 0
+
+- name: Verify Kafka cluster broker registration
+  ansible.builtin.command: >-
+    {{ kafka_home }}/bin/kafka-cluster.sh list-endpoints
+    --bootstrap-server {{ kafka_broker_host }}:{{ kafka_brokers[0].port }}
+  register: kafka_cluster_endpoints
+  changed_when: false
+  retries: 6
+  delay: 5
+  until:
+    - kafka_cluster_endpoints.rc == 0
+    - (kafka_cluster_endpoints.stdout_lines | length) >= (kafka_brokers | length + 1)
+
+- name: Display Kafka KRaft cluster summary
+  ansible.builtin.debug:
+    msg:
+      - "Apache Kafka version : {{ kafka_version }} (KRaft dedicated controller + {{ kafka_brokers | length }} brokers)"
+      - "Cluster ID           : {{ kafka_cluster_id }}"
+      - "Controller           : {{ kafka_controller_host }}:{{ kafka_controller_port }} (node.id={{ kafka_controller_node_id }}, service=kafka-controller)"
+      - "Bootstrap servers    : {{ kafka_brokers | map(attribute='port') | map('regex_replace', '^(.*)$', kafka_broker_host ~ ':\\1') | join(',') }}"
+      - "Endpoints            : {{ kafka_cluster_endpoints.stdout_lines }}"
