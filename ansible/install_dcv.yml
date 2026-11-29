@@ -1,6 +1,6 @@
 ---
 - name: Install Amazon DCV desktop on Ubuntu 24.04 LTS
-  hosts: isep-kafka
+  hosts: isep_kafka
   become: true
 
   vars_prompt:

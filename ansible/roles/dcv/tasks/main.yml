@@ -19,6 +19,20 @@
     shell: /bin/bash
     create_home: true
 
+- name: Grant passwordless sudo to {{ dcv_user }} when enabled
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/dcv-user
+    content: "{{ dcv_user }} ALL=(ALL) NOPASSWD: ALL\n"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: "visudo -cf %s"
+  when: dcv_user_sudo_nopasswd | bool
+
+- name: Persist resolved DCV username as host fact for subsequent plays in site.yml
+  ansible.builtin.set_fact:
+    dcv_resolved_user: "{{ dcv_user }}"
+
 - name: Install desktop environment and optional browser
   ansible.builtin.import_tasks: desktop.yml
 

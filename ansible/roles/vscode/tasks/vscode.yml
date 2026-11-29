@@ -51,6 +51,7 @@
     owner: "{{ vscode_user }}"
     group: "{{ vscode_user }}"
     mode: "0644"
+    force: false
 
 - name: List currently installed VS Code extensions for {{ vscode_user }}
   ansible.builtin.command: "runuser -u {{ vscode_user }} -- code --list-extensions"

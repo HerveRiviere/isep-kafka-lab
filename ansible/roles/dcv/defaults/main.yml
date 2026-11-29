@@ -5,6 +5,9 @@
 # Name of the Amazon DCV virtual session
 dcv_session_name: lab
 
+# Grant passwordless sudo to dcv_user (required for students running sudo systemctl kafka-*)
+dcv_user_sudo_nopasswd: true
+
 # Desktop environment to install: "xfce" (recommended, lightweight) or "mate"
 dcv_desktop_env: xfce
 

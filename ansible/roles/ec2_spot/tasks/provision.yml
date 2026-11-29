@@ -150,10 +150,12 @@
     image_id: "{{ ec2_resolved_ami_id }}"
     instance_type: "{{ ec2_instance_type }}"
     key_name: "{{ ec2_key_name }}"
-    vpc_subnet_id: "{{ ec2_resolved_subnet_id }}"
-    security_group: "{{ ec2_sg.group_id }}"
-    network:
-      assign_public_ip: true
+    network_interfaces:
+      - device_index: 0
+        assign_public_ip: true
+        subnet_id: "{{ ec2_resolved_subnet_id }}"
+        groups:
+          - "{{ ec2_sg.group_id }}"
     launch_template: "{{ {'name': ec2_launch_template_name, 'version': '$Latest'} if (ec2_spot_enabled | bool) else omit }}"
     iam_instance_profile: "{{ ec2_iam_instance_profile | default(omit, true) }}"
     volumes:
@@ -195,10 +197,10 @@
     dest: "{{ ec2_inventory_path }}"
     mode: "0600"
 
-- name: Register provisioned EC2 instance(s) in dynamic isep-kafka inventory group
+- name: Register provisioned EC2 instance(s) in dynamic isep_kafka inventory group
   ansible.builtin.add_host:
     name: "{{ item.public_ip_address }}"
-    groups: isep-kafka
+    groups: isep_kafka
     ansible_user: "{{ ec2_ssh_user }}"
     ansible_ssh_private_key_file: "{{ ec2_resolved_ssh_key_file | default(omit, true) }}"
   loop: "{{ ec2_running_instances.instances }}"

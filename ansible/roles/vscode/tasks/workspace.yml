@@ -12,12 +12,19 @@
   when: not vscode_lab_repo_stat.stat.exists
   changed_when: true
 
+- name: Ensure runtime dependency lib/ directory exists
+  ansible.builtin.file:
+    path: "{{ vscode_lab_project_dir }}/lib"
+    state: directory
+    owner: "{{ vscode_user }}"
+    group: "{{ vscode_user }}"
+    mode: "0755"
+
 - name: Check if runtime dependency JARs are already exported to lib/
   ansible.builtin.find:
     paths: "{{ vscode_lab_project_dir }}/lib"
     patterns: "*.jar"
   register: vscode_lab_lib_jars
-  failed_when: false
 
 - name: Export Gradle runtime dependencies to lib/ and precompile classes into bin/
   when: (vscode_prewarm_gradle_cache | bool) and ((vscode_lab_lib_jars.matched | default(0)) == 0)
