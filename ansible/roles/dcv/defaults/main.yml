@@ -1,0 +1,47 @@
+---
+# Note: dcv_user and dcv_password are provided via vars_prompt in install_dcv.yml
+# (or overridden on the CLI with -e "dcv_user=... dcv_password=...").
+
+# Name of the Amazon DCV virtual session
+dcv_session_name: lab
+
+# Desktop environment to install: "xfce" (recommended, lightweight) or "mate"
+dcv_desktop_env: xfce
+
+# Install Google Chrome (.deb package, x86_64 only) and set it as default browser in XFCE
+dcv_install_chrome: true
+
+# Enable QUIC/UDP transport on port 8443 for the native Amazon DCV client
+dcv_enable_quic: true
+
+# Create a systemd unit to recreate the virtual session automatically on boot
+dcv_autostart_session: true
+
+# Optional X11 keyboard layout (e.g., "fr" for AZERTY; empty string keeps system default)
+dcv_keyboard_layout: ""
+
+# Official Amazon DCV download URLs for Ubuntu 24.04 LTS
+dcv_gpg_key_url: "https://d1uj6qtbmh3dt5.cloudfront.net/NICE-GPG-KEY"
+dcv_archive_base_url: "https://d1uj6qtbmh3dt5.cloudfront.net"
+dcv_download_dir: /tmp/dcv-install
+dcv_archive_name: "nice-dcv-ubuntu2404-{{ ansible_facts['architecture'] }}.tgz"
+
+# Base X11, audio, font, and utility packages required by the desktop session
+dcv_base_packages:
+  - dbus-x11
+  - x11-xserver-utils
+  - pulseaudio
+  - xdg-utils
+  - mesa-utils
+  - fonts-dejavu-core
+  - curl
+  - wget
+  - gnupg
+
+# Desktop environment package sets
+dcv_desktop_packages:
+  xfce:
+    - xfce4
+    - xfce4-terminal
+  mate:
+    - ubuntu-mate-desktop

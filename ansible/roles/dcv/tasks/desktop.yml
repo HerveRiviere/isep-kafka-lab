@@ -1,0 +1,69 @@
+---
+- name: Update apt cache and install base and {{ dcv_desktop_env }} desktop packages
+  ansible.builtin.apt:
+    name: "{{ dcv_base_packages + dcv_desktop_packages[dcv_desktop_env] }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+
+- name: Check if Google Chrome is already installed
+  ansible.builtin.command: dpkg-query -W -f='${Status}' google-chrome-stable
+  register: dcv_chrome_pkg_check
+  changed_when: false
+  failed_when: false
+  when:
+    - dcv_install_chrome | bool
+    - ansible_facts['architecture'] == "x86_64"
+
+- name: Download Google Chrome (.deb)
+  ansible.builtin.get_url:
+    url: "https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb"
+    dest: "/tmp/google-chrome-stable_current_amd64.deb"
+    mode: "0644"
+  when:
+    - dcv_install_chrome | bool
+    - ansible_facts['architecture'] == "x86_64"
+    - dcv_chrome_pkg_check.rc != 0
+
+- name: Install Google Chrome (.deb)
+  ansible.builtin.apt:
+    deb: "/tmp/google-chrome-stable_current_amd64.deb"
+    state: present
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+  when:
+    - dcv_install_chrome | bool
+    - ansible_facts['architecture'] == "x86_64"
+    - dcv_chrome_pkg_check.rc != 0
+
+- name: Clean up temporary Google Chrome .deb installer
+  ansible.builtin.file:
+    path: "/tmp/google-chrome-stable_current_amd64.deb"
+    state: absent
+  when:
+    - dcv_install_chrome | bool
+    - ansible_facts['architecture'] == "x86_64"
+
+- name: Configure Google Chrome as default browser in XFCE
+  when:
+    - dcv_install_chrome | bool
+    - ansible_facts['architecture'] == "x86_64"
+    - dcv_desktop_env == "xfce"
+  block:
+    - name: Create user XFCE configuration directory
+      ansible.builtin.file:
+        path: "/home/{{ dcv_user }}/.config/xfce4"
+        state: directory
+        owner: "{{ dcv_user }}"
+        group: "{{ dcv_user }}"
+        mode: "0755"
+
+    - name: Set WebBrowser=google-chrome in XFCE helpers.rc
+      ansible.builtin.copy:
+        dest: "/home/{{ dcv_user }}/.config/xfce4/helpers.rc"
+        content: "WebBrowser=google-chrome\n"
+        owner: "{{ dcv_user }}"
+        group: "{{ dcv_user }}"
+        mode: "0644"

@@ -1,0 +1,22 @@
+---
+- name: Install Amazon DCV desktop on Ubuntu 24.04 LTS
+  hosts: isep-kafka
+  become: true
+
+  vars_prompt:
+    - name: dcv_user
+      prompt: "Linux username for the Amazon DCV session"
+      default: "ubuntu"
+      private: false
+
+    - name: dcv_password
+      prompt: "Password for the Amazon DCV session user"
+      private: true
+      confirm: true
+
+  roles:
+    - dcv
+    # Planned for next iteration (Ubuntu 24.04 migration):
+    # - common
+    # - kafka
+    # - misc

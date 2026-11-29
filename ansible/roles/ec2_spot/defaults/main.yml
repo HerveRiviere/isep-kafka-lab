@@ -1,0 +1,43 @@
+---
+# AWS region and tagging
+aws_region: eu-west-3
+ec2_project_tag: isep-kafka-lab
+ec2_instance_name: isep-kafka-dcv
+ec2_security_group_name: isep-kafka-dcv-sg
+ec2_launch_template_name: isep-kafka-dcv-spot-lt
+
+# Instance sizing, architecture ("x86_64" or "arm64"), and Spot configuration
+ec2_instance_count: 1
+ec2_instance_type: t3.medium
+ec2_architecture: x86_64
+ec2_spot_enabled: true
+# Optional maximum hourly Spot price in USD (empty uses current Spot price up to On-Demand)
+ec2_spot_max_price: ""
+
+# Root EBS volume (automatically deleted when the instance is terminated)
+ec2_root_volume_device: /dev/sda1
+ec2_root_volume_size: 20
+ec2_root_volume_type: gp3
+
+# Networking (empty values auto-discover the default VPC, a public subnet, and your current public IP)
+ec2_vpc_id: ""
+ec2_subnet_id: ""
+ec2_allowed_cidr: ""
+
+# SSH key pair: ec2_key_name and ec2_ssh_private_key_file are prompted via vars_prompt
+# in provision_ec2.yml (or overridden on the CLI with -e "ec2_key_name=...").
+# Set ec2_create_key_pair=true to generate a dedicated key pair under inventory/ (gitignored).
+ec2_key_name: ""
+ec2_create_key_pair: false
+ec2_delete_key_pair: false
+ec2_ssh_private_key_file: ""
+ec2_ssh_user: ubuntu
+
+# Optional EC2 IAM instance profile name for free Amazon DCV S3 licensing
+# (must grant s3:GetObject on arn:aws:s3:::dcv-license.<region>/*)
+ec2_iam_instance_profile: ""
+
+# Inventory file generated for standalone runs of install_dcv.yml (gitignored directory)
+ec2_inventory_dir: "{{ playbook_dir }}/inventory"
+ec2_inventory_path: "{{ ec2_inventory_dir }}/inventory"
+ec2_wait_ssh_timeout: 300

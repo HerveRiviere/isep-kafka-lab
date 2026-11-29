@@ -1,0 +1,6 @@
+---
+- name: Provision AWS EC2 Spot instance(s)
+  ansible.builtin.import_playbook: provision_ec2.yml
+
+- name: Install Amazon DCV desktop on provisioned instance(s)
+  ansible.builtin.import_playbook: install_dcv.yml

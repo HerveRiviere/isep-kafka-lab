@@ -1,0 +1,21 @@
+---
+- name: Provision AWS EC2 Spot instance(s) for Amazon DCV desktop
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+
+  vars_prompt:
+    - name: ec2_key_name
+      prompt: "AWS EC2 SSH key pair name"
+      private: false
+
+    - name: ec2_ssh_private_key_file
+      prompt: "Local path to SSH private key file (leave empty if using SSH agent or ec2_create_key_pair=true)"
+      default: ""
+      private: false
+
+  roles:
+    - ec2_spot

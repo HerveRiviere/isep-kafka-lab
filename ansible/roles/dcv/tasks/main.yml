@@ -1,0 +1,29 @@
+---
+- name: Validate target OS, architecture, and input variables
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] == "Ubuntu"
+      - ansible_facts['distribution_version'] == "24.04"
+      - ansible_facts['architecture'] in ["x86_64", "aarch64"]
+      - dcv_desktop_env in ["xfce", "mate"]
+      - dcv_user is defined and (dcv_user | trim | length > 0)
+      - dcv_password is defined and (dcv_password | length > 0)
+    fail_msg: >-
+      This role targets Ubuntu 24.04 LTS (x86_64 or aarch64), supports dcv_desktop_env
+      values 'xfce' or 'mate', and requires non-empty dcv_user and dcv_password values.
+
+- name: Ensure DCV Linux user {{ dcv_user }} exists with a home directory
+  ansible.builtin.user:
+    name: "{{ dcv_user }}"
+    state: present
+    shell: /bin/bash
+    create_home: true
+
+- name: Install desktop environment and optional browser
+  ansible.builtin.import_tasks: desktop.yml
+
+- name: Install Amazon DCV server packages
+  ansible.builtin.import_tasks: dcv-server.yml
+
+- name: Configure Amazon DCV service and virtual session
+  ansible.builtin.import_tasks: dcv-session.yml

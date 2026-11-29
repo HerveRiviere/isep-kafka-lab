@@ -1,0 +1,60 @@
+---
+- name: Check if nice-dcv-server is already installed
+  ansible.builtin.command: dpkg-query -W -f='${Status}' nice-dcv-server
+  register: dcv_pkg_check
+  changed_when: false
+  failed_when: false
+
+- name: Download and install Amazon DCV packages (server, web-viewer, xdcv)
+  when: dcv_pkg_check.rc != 0
+  block:
+    - name: Create temporary DCV download directory
+      ansible.builtin.file:
+        path: "{{ dcv_download_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Download Amazon DCV GPG key
+      ansible.builtin.get_url:
+        url: "{{ dcv_gpg_key_url }}"
+        dest: "{{ dcv_download_dir }}/NICE-GPG-KEY"
+        mode: "0644"
+
+    - name: Import Amazon DCV GPG key
+      ansible.builtin.command: "gpg --import {{ dcv_download_dir }}/NICE-GPG-KEY"
+      changed_when: false
+
+    - name: Download Amazon DCV archive for Ubuntu 24.04 ({{ ansible_facts['architecture'] }})
+      ansible.builtin.get_url:
+        url: "{{ dcv_archive_base_url }}/{{ dcv_archive_name }}"
+        dest: "{{ dcv_download_dir }}/{{ dcv_archive_name }}"
+        mode: "0644"
+
+    - name: Extract Amazon DCV archive
+      ansible.builtin.unarchive:
+        src: "{{ dcv_download_dir }}/{{ dcv_archive_name }}"
+        dest: "{{ dcv_download_dir }}"
+        remote_src: true
+
+    - name: Locate required Amazon DCV .deb packages
+      ansible.builtin.find:
+        paths: "{{ dcv_download_dir }}"
+        recurse: true
+        patterns:
+          - "nice-dcv-server_*.deb"
+          - "nice-dcv-web-viewer_*.deb"
+          - "nice-xdcv_*.deb"
+      register: dcv_deb_files
+
+    - name: Install Amazon DCV .deb packages via apt
+      ansible.builtin.command:
+        cmd: "apt-get install -y {{ dcv_deb_files.files | map(attribute='path') | join(' ') }}"
+      environment:
+        DEBIAN_FRONTEND: noninteractive
+      register: dcv_install_result
+      changed_when: dcv_install_result.rc == 0
+
+    - name: Clean up temporary DCV download directory
+      ansible.builtin.file:
+        path: "{{ dcv_download_dir }}"
+        state: absent

@@ -1,0 +1,13 @@
+[Unit]
+Description=Amazon DCV Virtual Desktop Session ({{ dcv_session_name }})
+After=dcvserver.service network-online.target
+Requires=dcvserver.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/dcv-start-session
+ExecStop=-/usr/bin/dcv close-session {{ dcv_session_name }}
+
+[Install]
+WantedBy=multi-user.target
