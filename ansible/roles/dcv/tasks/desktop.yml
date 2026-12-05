@@ -52,13 +52,16 @@
     - ansible_facts['architecture'] == "x86_64"
     - dcv_desktop_env == "xfce"
   block:
-    - name: Create user XFCE configuration directory
+    - name: Create user XFCE configuration directories
       ansible.builtin.file:
-        path: "/home/{{ dcv_user }}/.config/xfce4"
+        path: "{{ item }}"
         state: directory
         owner: "{{ dcv_user }}"
         group: "{{ dcv_user }}"
         mode: "0755"
+      loop:
+        - "/home/{{ dcv_user }}/.config"
+        - "/home/{{ dcv_user }}/.config/xfce4"
 
     - name: Set WebBrowser=google-chrome in XFCE helpers.rc
       ansible.builtin.copy:
@@ -67,3 +70,53 @@
         owner: "{{ dcv_user }}"
         group: "{{ dcv_user }}"
         mode: "0644"
+
+- name: Configure Google Chrome as default PDF viewer and deploy managed bookmarks
+  when:
+    - dcv_install_chrome | bool
+    - ansible_facts['architecture'] == "x86_64"
+  block:
+    - name: Ensure user .config directory exists for MIME associations
+      ansible.builtin.file:
+        path: "/home/{{ dcv_user }}/.config"
+        state: directory
+        owner: "{{ dcv_user }}"
+        group: "{{ dcv_user }}"
+        mode: "0755"
+
+    - name: Check current default application for PDF files
+      ansible.builtin.command: >-
+        runuser -u {{ dcv_user }} --
+        xdg-mime query default application/pdf
+      register: dcv_pdf_mime_check
+      changed_when: false
+      failed_when: false
+
+    - name: Set Google Chrome as default PDF viewer for {{ dcv_user }}
+      ansible.builtin.command: >-
+        runuser -u {{ dcv_user }} --
+        xdg-mime default google-chrome.desktop application/pdf
+      when: (dcv_pdf_mime_check.stdout | trim) != "google-chrome.desktop"
+      changed_when: true
+
+    - name: Ensure Google Chrome managed policies directory exists
+      ansible.builtin.file:
+        path: /etc/opt/chrome/policies/managed
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      when:
+        - dcv_chrome_bookmarks_enabled | bool
+        - (dcv_chrome_bookmarks | length) > 0
+
+    - name: Deploy Google Chrome managed bookmarks policy (Prometheus & Lab Report Template)
+      ansible.builtin.template:
+        src: chrome-policies.json.j2
+        dest: /etc/opt/chrome/policies/managed/isep-kafka-lab.json
+        owner: root
+        group: root
+        mode: "0644"
+      when:
+        - dcv_chrome_bookmarks_enabled | bool
+        - (dcv_chrome_bookmarks | length) > 0

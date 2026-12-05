@@ -11,8 +11,17 @@ dcv_user_sudo_nopasswd: true
 # Desktop environment to install: "xfce" (recommended, lightweight) or "mate"
 dcv_desktop_env: xfce
 
-# Install Google Chrome (.deb package, x86_64 only) and set it as default browser in XFCE
+# Install Google Chrome (.deb package, x86_64 only) and set it as default browser & PDF viewer
 dcv_install_chrome: true
+
+# Google Chrome managed bookmarks bar configuration (applied when dcv_install_chrome is true)
+dcv_chrome_bookmarks_enabled: true
+dcv_chrome_bookmarks_folder: "ISEP Kafka Lab"
+dcv_chrome_bookmarks:
+  - name: "Prometheus"
+    url: "http://localhost:9090"
+  - name: "Lab Report Template (GitHub)"
+    url: "https://github.com/HerveRiviere/isep-kafka-lab/blob/master/lab_report_template.md"
 
 # Enable QUIC/UDP transport on port 8443 for the native Amazon DCV client
 dcv_enable_quic: true
