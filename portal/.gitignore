@@ -1,0 +1,16 @@
+# Override root .gitignore rules (Python template) that ignore bin/ and lib/
+!/bin/
+!/lib/
+!/frontend/src/lib/
+
+node_modules/
+cdk.out/
+frontend/node_modules/
+frontend/dist/
+*.js
+!frontend/postcss.config.js
+!frontend/tailwind.config.js
+*.d.ts
+.env
+.env.local
+coverage/

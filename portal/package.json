@@ -1,0 +1,33 @@
+{
+  "name": "isep-dcv-portal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ISEP Student EC2 Spot (Amazon DCV) Portal & Admin Console on AWS",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "build:frontend": "npm --prefix frontend run build",
+    "test": "node --test test/*.test.ts",
+    "test:watch": "node --test --watch test/*.test.ts",
+    "cdk": "cdk",
+    "synth": "npm run build:frontend && cdk synth --strict",
+    "diff": "npm run build:frontend && cdk diff",
+    "deploy": "npm run build:frontend && cdk deploy"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.750.0",
+    "@aws-sdk/client-ec2": "^3.750.0",
+    "@aws-sdk/client-scheduler": "^3.750.0",
+    "@aws-sdk/client-secrets-manager": "^3.750.0",
+    "@aws-sdk/lib-dynamodb": "^3.750.0",
+    "aws-cdk-lib": "^2.185.0",
+    "constructs": "^10.4.2"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.147",
+    "@types/node": "^22.13.0",
+    "aws-cdk": "^2.1003.0",
+    "esbuild": "^0.25.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3"
+  }
+}
