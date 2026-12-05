@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<classpath>
+  <classpathentry kind="src" path="src/main/java"/>
+  <classpathentry kind="con" path="org.eclipse.jdt.launching.JRE_CONTAINER/org.eclipse.jdt.internal.debug.ui.launcher.StandardVMType/JavaSE-21"/>
+{% for jar in vscode_lab_lib_jar_names %}
+  <classpathentry kind="lib" path="lib/{{ jar }}"/>
+{% endfor %}
+  <classpathentry kind="output" path="bin"/>
+</classpath>

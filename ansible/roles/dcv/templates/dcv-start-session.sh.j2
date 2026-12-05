@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SESSION_NAME="{{ dcv_session_name }}"
+SESSION_OWNER="{{ dcv_user }}"
+
+if dcv list-sessions | grep -q "Session: '${SESSION_NAME}'"; then
+  exit 0
+fi
+
+exec dcv create-session \
+  --type=virtual \
+  --owner "${SESSION_OWNER}" \
+  --init /usr/local/bin/dcv-desktop-init \
+  "${SESSION_NAME}"

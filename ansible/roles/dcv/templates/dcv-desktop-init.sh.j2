@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+export XDG_SESSION_TYPE=x11
+{% if dcv_keyboard_layout | length > 0 %}
+setxkbmap {{ dcv_keyboard_layout }} || true
+{% endif %}
+{% if dcv_desktop_env == 'mate' %}
+export DESKTOP_SESSION=mate
+exec /usr/bin/mate-session
+{% else %}
+export DESKTOP_SESSION=xfce
+exec /usr/bin/startxfce4
+{% endif %}

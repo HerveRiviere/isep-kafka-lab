@@ -1,0 +1,39 @@
+---
+- name: Check if swap file {{ vscode_swap_file }} exists
+  ansible.builtin.stat:
+    path: "{{ vscode_swap_file }}"
+  register: vscode_swap_stat
+
+- name: Create {{ vscode_swap_size_mb }} MB swap file
+  ansible.builtin.command: "fallocate -l {{ vscode_swap_size_mb }}M {{ vscode_swap_file }}"
+  when: not vscode_swap_stat.stat.exists
+  changed_when: true
+
+- name: Set strict permissions on swap file
+  ansible.builtin.file:
+    path: "{{ vscode_swap_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Format swap file
+  ansible.builtin.command: "mkswap {{ vscode_swap_file }}"
+  when: not vscode_swap_stat.stat.exists
+  changed_when: true
+
+- name: Check currently active swap spaces
+  ansible.builtin.command: swapon --show=NAME --noheadings
+  register: vscode_active_swaps
+  changed_when: false
+
+- name: Enable swap file
+  ansible.builtin.command: "swapon {{ vscode_swap_file }}"
+  when: vscode_swap_file not in vscode_active_swaps.stdout_lines
+  changed_when: true
+
+- name: Persist swap file in /etc/fstab
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    regexp: "^{{ vscode_swap_file | regex_escape }}\\s+"
+    line: "{{ vscode_swap_file }} none swap sw 0 0"
+    state: present

@@ -1,0 +1,12 @@
+---
+- name: Provision AWS EC2 Spot instance(s)
+  ansible.builtin.import_playbook: provision_ec2.yml
+
+- name: Install Amazon DCV desktop on provisioned instance(s)
+  ansible.builtin.import_playbook: install_dcv.yml
+
+- name: Install Apache Kafka KRaft cluster on provisioned instance(s)
+  ansible.builtin.import_playbook: install_kafka.yml
+
+- name: Install Visual Studio Code and student lab workspace on provisioned instance(s)
+  ansible.builtin.import_playbook: install_vscode.yml

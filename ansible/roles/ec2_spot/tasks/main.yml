@@ -1,0 +1,3 @@
+---
+- name: Provision AWS EC2 Spot infrastructure
+  ansible.builtin.import_tasks: provision.yml

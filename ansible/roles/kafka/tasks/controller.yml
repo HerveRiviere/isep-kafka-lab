@@ -1,0 +1,65 @@
+---
+- name: Create KRaft controller data and log directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: "0755"
+  loop:
+    - "{{ kafka_controller_data_dir }}"
+    - "{{ kafka_controller_log_dir }}"
+
+- name: Deploy dedicated KRaft controller configuration ({{ kafka_config_dir }}/controller.properties)
+  ansible.builtin.template:
+    src: controller.properties.j2
+    dest: "{{ kafka_config_dir }}/controller.properties"
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: "0644"
+  notify: Restart kafka-controller
+
+- name: Deploy JMX Exporter configuration for kafka-controller
+  ansible.builtin.template:
+    src: kafka_jmx.json.j2
+    dest: "{{ kafka_config_dir }}/kafka-controller-jmx-exporter.json"
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: "0644"
+  vars:
+    kafka_jmx_node_id: "{{ kafka_controller_node_id }}"
+  when: kafka_enable_prometheus | bool
+  notify: Restart kafka-controller
+
+- name: Format dedicated KRaft controller storage directory
+  ansible.builtin.command: >-
+    runuser -u {{ kafka_user }} --
+    {{ kafka_home }}/bin/kafka-storage.sh format
+    --cluster-id {{ kafka_cluster_id }}
+    --config {{ kafka_config_dir }}/controller.properties
+    --ignore-formatted
+  register: kafka_controller_format
+  changed_when: "'Formatting' in kafka_controller_format.stdout"
+
+- name: Deploy kafka-controller systemd unit
+  ansible.builtin.template:
+    src: kafka-controller.service.j2
+    dest: /etc/systemd/system/kafka-controller.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart kafka-controller
+
+- name: Enable and start kafka-controller service
+  ansible.builtin.systemd:
+    name: kafka-controller
+    daemon_reload: true
+    enabled: true
+    state: started
+
+- name: Wait for KRaft controller port ({{ kafka_controller_port }}) to become reachable
+  ansible.builtin.wait_for:
+    host: "{{ kafka_controller_host }}"
+    port: "{{ kafka_controller_port }}"
+    timeout: 60
+    state: started

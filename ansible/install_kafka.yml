@@ -1,0 +1,7 @@
+---
+- name: Install Apache Kafka KRaft cluster (1 dedicated controller + 3 brokers)
+  hosts: isep_kafka
+  become: true
+
+  roles:
+    - kafka

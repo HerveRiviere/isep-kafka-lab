@@ -1,0 +1,23 @@
+############################# KRaft Dedicated Controller Basics #############################
+
+process.roles=controller
+node.id={{ kafka_controller_node_id }}
+
+controller.quorum.voters={{ kafka_controller_quorum_voters }}
+
+############################# Socket Server Settings #############################
+
+listeners=CONTROLLER://{{ kafka_controller_host }}:{{ kafka_controller_port }}
+controller.listener.names=CONTROLLER
+listener.security.protocol.map=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+
+num.network.threads=3
+num.io.threads=4
+socket.send.buffer.bytes=102400
+socket.receive.buffer.bytes=102400
+socket.request.max.bytes=104857600
+
+############################# Log Basics #############################
+
+log.dirs={{ kafka_controller_data_dir }}
+num.recovery.threads.per.data.dir=1

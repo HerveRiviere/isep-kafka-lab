@@ -1,0 +1,5 @@
+---
+- name: Restart dcvserver
+  ansible.builtin.systemd:
+    name: dcvserver
+    state: restarted

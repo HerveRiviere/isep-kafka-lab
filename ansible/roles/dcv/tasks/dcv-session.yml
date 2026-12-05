@@ -1,0 +1,90 @@
+---
+- name: Add {{ dcv_user }} to the dcv group
+  ansible.builtin.user:
+    name: "{{ dcv_user }}"
+    state: present
+    shell: /bin/bash
+    create_home: true
+    groups: dcv
+    append: true
+
+- name: Add dcv service user to the video group
+  ansible.builtin.user:
+    name: dcv
+    groups: video
+    append: true
+
+- name: Set DCV login password for {{ dcv_user }}
+  ansible.builtin.command:
+    cmd: chpasswd
+    stdin: "{{ dcv_user }}:{{ dcv_password }}"
+  no_log: true
+  changed_when: false
+
+- name: Deploy desktop session init script (/usr/local/bin/dcv-desktop-init)
+  ansible.builtin.template:
+    src: dcv-desktop-init.sh.j2
+    dest: /usr/local/bin/dcv-desktop-init
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Deploy idempotent DCV session startup script (/usr/local/bin/dcv-start-session)
+  ansible.builtin.template:
+    src: dcv-start-session.sh.j2
+    dest: /usr/local/bin/dcv-start-session
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configure QUIC/UDP transport in /etc/dcv/dcv.conf
+  ansible.builtin.lineinfile:
+    path: /etc/dcv/dcv.conf
+    insertafter: '^\[connectivity\]'
+    regexp: '^#?\s*enable-quic-frontend\s*='
+    line: "enable-quic-frontend={{ (dcv_enable_quic | bool) | lower }}"
+  notify: Restart dcvserver
+
+- name: Enable and start dcvserver service
+  ansible.builtin.systemd:
+    name: dcvserver
+    enabled: true
+    state: started
+
+- name: Flush handlers before creating the virtual session
+  ansible.builtin.meta: flush_handlers
+
+- name: Deploy systemd unit for automatic DCV virtual session startup
+  ansible.builtin.template:
+    src: dcv-virtual-session.service.j2
+    dest: /etc/systemd/system/dcv-virtual-session.service
+    owner: root
+    group: root
+    mode: "0644"
+  when: dcv_autostart_session | bool
+
+- name: Enable and start DCV virtual session service ({{ dcv_session_name }})
+  ansible.builtin.systemd:
+    name: dcv-virtual-session
+    daemon_reload: true
+    enabled: true
+    state: started
+  when: dcv_autostart_session | bool
+
+- name: Create DCV virtual session on demand when autostart is disabled
+  ansible.builtin.command: /usr/local/bin/dcv-start-session
+  when: not (dcv_autostart_session | bool)
+  changed_when: false
+
+- name: Verify active Amazon DCV sessions
+  ansible.builtin.command: dcv list-sessions
+  register: dcv_sessions
+  changed_when: false
+
+- name: Display Amazon DCV connection summary
+  ansible.builtin.debug:
+    msg:
+      - "Active DCV sessions         : {{ dcv_sessions.stdout_lines }}"
+      - "Web client (HTTPS)          : https://{{ ansible_host | default(inventory_hostname) }}:8443"
+      - "Native Amazon DCV client    : {{ ansible_host | default(inventory_hostname) }}:8443"
+      - "Username                    : {{ dcv_user }}"

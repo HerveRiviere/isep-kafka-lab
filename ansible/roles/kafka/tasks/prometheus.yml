@@ -1,78 +1,96 @@
-- name: Get prometheus
-  unarchive:
-    src: https://github.com/prometheus/prometheus/releases/download/v2.15.1/prometheus-2.15.1.linux-amd64.tar.gz
-    dest: /opt/
-    remote_src: yes
-    owner: prometheus
-    group: prometheus
+---
+- name: Ensure {{ prometheus_group }} group exists
+  ansible.builtin.group:
+    name: "{{ prometheus_group }}"
+    system: true
+    state: present
 
-- name: Symbolic link
-  file:
-      src: /opt/prometheus-2.15.1.linux-amd64
-      dest: /opt/prometheus
-      state: link
+- name: Ensure {{ prometheus_user }} system user exists
+  ansible.builtin.user:
+    name: "{{ prometheus_user }}"
+    group: "{{ prometheus_group }}"
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+    state: present
 
-- name: Creates /var/prometheus
-  file:
-    path: /var/prometheus/
+- name: Check if Prometheus {{ prometheus_version }} is already extracted
+  ansible.builtin.stat:
+    path: "{{ kafka_install_base_dir }}/prometheus-{{ prometheus_version }}.linux-{{ prometheus_arch }}/prometheus"
+  register: prometheus_dist_stat
+
+- name: Download and extract Prometheus {{ prometheus_version }} ({{ prometheus_arch }})
+  ansible.builtin.unarchive:
+    src: "{{ prometheus_download_url }}"
+    dest: "{{ kafka_install_base_dir }}"
+    remote_src: true
+    owner: "{{ prometheus_user }}"
+    group: "{{ prometheus_group }}"
+  when: not prometheus_dist_stat.stat.exists
+
+- name: Link {{ prometheus_home }} to Prometheus {{ prometheus_version }}
+  ansible.builtin.file:
+    src: "{{ kafka_install_base_dir }}/prometheus-{{ prometheus_version }}.linux-{{ prometheus_arch }}"
+    dest: "{{ prometheus_home }}"
+    owner: "{{ prometheus_user }}"
+    group: "{{ prometheus_group }}"
+    state: link
+
+- name: Create Prometheus data, log, and configuration directories
+  ansible.builtin.file:
+    path: "{{ item }}"
     state: directory
-    owner: prometheus
-    group: prometheus
+    owner: "{{ prometheus_user }}"
+    group: "{{ prometheus_group }}"
+    mode: "0755"
+  loop:
+    - "{{ prometheus_data_dir }}"
+    - "{{ prometheus_log_dir }}"
+    - "{{ prometheus_config_dir }}"
 
-
-- name: Creates /var/log/prometheus
-  file:
-    path: /var/log/prometheus/
+- name: Create JMX Exporter directory ({{ jmx_exporter_dir }})
+  ansible.builtin.file:
+    path: "{{ jmx_exporter_dir }}"
     state: directory
-    owner: prometheus
-    group: prometheus
+    owner: root
+    group: root
+    mode: "0755"
 
-- name: Creates /etc/prometheus
-  file:
-    path: /etc/prometheus/
-    state: directory
-    owner: prometheus
-    group: prometheus
+- name: Download Prometheus JMX Exporter Java agent {{ jmx_exporter_version }}
+  ansible.builtin.get_url:
+    url: "{{ jmx_exporter_download_url }}"
+    dest: "{{ jmx_exporter_dir }}/jmx_prometheus_javaagent-{{ jmx_exporter_version }}.jar"
+    owner: root
+    group: root
+    mode: "0644"
 
-- name: Create /etc/prometheus/prometheus.yml
-  template:
+- name: Link {{ jmx_exporter_jar }} to version {{ jmx_exporter_version }}
+  ansible.builtin.file:
+    src: "{{ jmx_exporter_dir }}/jmx_prometheus_javaagent-{{ jmx_exporter_version }}.jar"
+    dest: "{{ jmx_exporter_jar }}"
+    state: link
+
+- name: Deploy Prometheus configuration ({{ prometheus_config_dir }}/prometheus.yml)
+  ansible.builtin.template:
     src: prometheus.yml.j2
-    dest: /etc/prometheus/prometheus.yml
-    owner: prometheus
-    group: prometheus
-    mode: '0644'
+    dest: "{{ prometheus_config_dir }}/prometheus.yml"
+    owner: "{{ prometheus_user }}"
+    group: "{{ prometheus_group }}"
+    mode: "0644"
+  notify: Restart prometheus
 
-
-- name: Ensure prometheus unit file is available.
-  template:
+- name: Deploy prometheus systemd unit
+  ansible.builtin.template:
     src: prometheus.service.j2
     dest: /etc/systemd/system/prometheus.service
     owner: root
     group: root
-    mode: 0644
+    mode: "0644"
+  notify: Restart prometheus
 
-- name: restart & enable prometheus
-  systemd:
-    state: started
+- name: Enable and start prometheus service
+  ansible.builtin.systemd:
     name: prometheus
+    daemon_reload: true
     enabled: true
-
-- name: Get source of prometheus jmx exporter
-  unarchive:
-    src: https://github.com/prometheus/jmx_exporter/archive/parent-0.12.0.tar.gz
-    dest: /opt/
-    remote_src: yes
-
-- name: Symbolic link
-  file:
-      src: /opt/jmx_exporter-parent-0.12.0
-      dest: /opt/prometheus-jmx-exporter
-      state: link
-
-- name: maven build
-  shell: mvn package -DskipTests
-  args:
-    chdir: /opt/prometheus-jmx-exporter
-
-- name: copy artifact to /opt/jmx_exporter-parent/
-  shell: cp /opt/prometheus-jmx-exporter/jmx_prometheus_javaagent/target/jmx_prometheus_javaagent-0.12.0.jar /opt/prometheus-jmx-exporter/jmx_prometheus_javaagent.jar
+    state: started

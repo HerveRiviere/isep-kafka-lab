@@ -1,0 +1,65 @@
+---
+- name: Check if Visual Studio Code is already installed
+  ansible.builtin.command: dpkg-query -W -f='${Status}' code
+  register: vscode_pkg_check
+  changed_when: false
+  failed_when: false
+
+- name: Download Visual Studio Code (.deb)
+  ansible.builtin.get_url:
+    url: "{{ vscode_download_url }}"
+    dest: /tmp/vscode.deb
+    mode: "0644"
+  when: vscode_pkg_check.rc != 0
+
+- name: Install Visual Studio Code (.deb)
+  ansible.builtin.apt:
+    deb: /tmp/vscode.deb
+    state: present
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+  when: vscode_pkg_check.rc != 0
+
+- name: Clean up temporary VS Code .deb package
+  ansible.builtin.file:
+    path: /tmp/vscode.deb
+    state: absent
+
+- name: Ensure VS Code user configuration directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ vscode_user }}"
+    group: "{{ vscode_user }}"
+    mode: "0755"
+  loop:
+    - "/home/{{ vscode_user }}/.config/Code/User"
+    - "/home/{{ vscode_user }}/.vscode"
+
+- name: Deploy VS Code user settings (Java + clean student defaults)
+  ansible.builtin.template:
+    src: settings.json.j2
+    dest: "/home/{{ vscode_user }}/.config/Code/User/settings.json"
+    owner: "{{ vscode_user }}"
+    group: "{{ vscode_user }}"
+    mode: "0644"
+
+- name: Deploy VS Code runtime arguments (CPU-friendly rendering on headless EC2)
+  ansible.builtin.template:
+    src: argv.json.j2
+    dest: "/home/{{ vscode_user }}/.vscode/argv.json"
+    owner: "{{ vscode_user }}"
+    group: "{{ vscode_user }}"
+    mode: "0644"
+    force: false
+
+- name: List currently installed VS Code extensions for {{ vscode_user }}
+  ansible.builtin.command: "runuser -u {{ vscode_user }} -- code --list-extensions"
+  register: vscode_installed_extensions
+  changed_when: false
+
+- name: Install required VS Code Java extensions for {{ vscode_user }}
+  ansible.builtin.command: "runuser -u {{ vscode_user }} -- code --install-extension {{ item }}"
+  loop: "{{ vscode_extensions }}"
+  when: item not in vscode_installed_extensions.stdout_lines
+  changed_when: true

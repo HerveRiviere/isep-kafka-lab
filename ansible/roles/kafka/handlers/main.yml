@@ -1,24 +1,30 @@
 ---
-- name: restart zookeeper
-  systemd:
+- name: Restart prometheus
+  ansible.builtin.systemd:
+    name: prometheus
+    daemon_reload: true
     state: restarted
-    daemon_reload: yes
-    name: zookeeper
 
-- name: restart kafka-1
-  systemd:
+- name: Restart kafka-controller
+  ansible.builtin.systemd:
+    name: kafka-controller
+    daemon_reload: true
     state: restarted
-    daemon_reload: yes
-    name: kafka-2
 
-- name: restart kafka-2
-  systemd:
+- name: Restart kafka-1
+  ansible.builtin.systemd:
+    name: kafka-1
+    daemon_reload: true
     state: restarted
-    daemon_reload: yes
-    name: kafka-2
 
-- name: restart kafka-3
-  systemd:
-    state: restarted
-    daemon_reload: yes
+- name: Restart kafka-2
+  ansible.builtin.systemd:
     name: kafka-2
+    daemon_reload: true
+    state: restarted
+
+- name: Restart kafka-3
+  ansible.builtin.systemd:
+    name: kafka-3
+    daemon_reload: true
+    state: restarted
