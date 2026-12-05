@@ -61,9 +61,9 @@ describe('Student JWT HMAC signing and verification', () => {
 });
 
 describe('Credentials generator', () => {
-  it('generates safe Ubuntu usernames and 16-char passwords', () => {
-    const creds = generateStudentCredentials('jean-luc.picard@isep.fr');
-    assert.match(creds.username, /^isep_[a-z0-9]+_[a-f0-9]{4}$/);
+  it('uses configured DCV username and generates a 16-char password', () => {
+    const creds = generateStudentCredentials('student');
+    assert.equal(creds.username, 'student');
     assert.equal(creds.password.length, 16);
     assert.doesNotMatch(creds.password, /[$`"'\\]/);
   });

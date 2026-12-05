@@ -77,9 +77,9 @@ flowchart TB
 
 Edit `lib/config.ts` or override via CDK context (`-c`) / environment variables:
 
-- `amiId` (`AMI_ID`): Custom Ubuntu Amazon DCV AMI ID in `eu-west-3`
-- `instanceType` (`INSTANCE_TYPE`): Spot instance type (e.g. `g4dn.xlarge`, `t3.large`)
-- `dcvSessionType` (`DCV_SESSION_TYPE`): `console` (default) or `virtual`
+- `amiId` (`AMI_ID`): Custom Ubuntu Amazon DCV AMI ID in `eu-west-3` (default `ami-0f583a097b4dfa104`)
+- `instanceType` (`INSTANCE_TYPE`): Spot instance type (default `t3.medium`)
+- `dcvUsername` (`DCV_USERNAME`): OS user whose password is set via `chpasswd` at boot (default `student`)
 - `defaultMaxInstances` (`DEFAULT_MAX_INSTANCES`): Global concurrent cap (default `45`)
 - `cognitoDomainPrefix` (`COGNITO_DOMAIN_PREFIX`): Globally unique prefix in `eu-west-3`
 
@@ -95,10 +95,10 @@ npx cdk bootstrap aws://<ACCOUNT_ID>/eu-west-3
 
 # 3. Build frontend and deploy stack
 npm run build:frontend
-npx cdk deploy \
-  -c amiId=ami-YOUR_UBUNTU_DCV_AMI \
-  -c instanceType=g4dn.xlarge \
-  -c cognitoDomainPrefix=isep-dcv-your-prefix
+npx cdk deploy
+
+# 4. (Optional) Seed 3 pre-configured test students from scripts/test-students.csv
+npm run seed:test
 ```
 
 After deployment, run the command printed in the `CreateAdminUserCommand` stack output to provision your single Cognito admin account, sign in at `AdminConsoleUrl` (`/admin`) to enroll MFA, and upload your student CSV roster (`email,student_number[,full_name]`).

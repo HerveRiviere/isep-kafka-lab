@@ -33,6 +33,7 @@ import {
 
 const DEFAULT_MAX_INSTANCES = Number(process.env.DEFAULT_MAX_INSTANCES ?? '45');
 const LIFETIME_HOURS = Number(process.env.INSTANCE_LIFETIME_HOURS ?? '6');
+const DCV_USERNAME = process.env.DCV_USERNAME ?? 'student';
 
 async function syncInstanceLiveState(inst: InstanceRecord): Promise<InstanceRecord | null> {
   if (TERMINAL_STATUSES.has(inst.status)) return null;
@@ -245,7 +246,7 @@ async function handleCreateInstance(
     });
   }
 
-  const { username, password } = generateStudentCredentials(auth.email);
+  const { username, password } = generateStudentCredentials(DCV_USERNAME);
   const createdAt = new Date();
   const expiresAt = new Date(createdAt.getTime() + LIFETIME_HOURS * 3600 * 1000);
 

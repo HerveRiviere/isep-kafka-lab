@@ -11,45 +11,18 @@ const ec2Client = new EC2Client({});
 export interface UserDataParams {
   username: string;
   password: string;
-  sessionType: 'console' | 'virtual';
   lifetimeHours: number;
 }
 
 /**
- * Generates an Ubuntu cloud-init script that:
- * 1. Creates the student Linux user with the generated password (decoded safely from base64).
- * 2. Configures & starts an Amazon DCV session (console or virtual) for that user.
- * 3. Schedules an OS-level poweroff fallback at lifetimeHours * 60 minutes.
- * 4. Scrubs cloud-init user-data caches so credentials do not remain on disk.
+ * Generates an Ubuntu cloud-init script tailored for the pre-configured Amazon DCV AMI:
+ * 1. Ensures the DCV user (default: "student") exists and updates its password via chpasswd.
+ * 2. Schedules an OS-level poweroff fallback at lifetimeHours * 60 minutes.
+ * 3. Scrubs cloud-init user-data caches so credentials do not remain on disk.
  */
 export function buildUbuntuDcvUserData(params: UserDataParams): string {
   const passwordB64 = Buffer.from(params.password, 'utf8').toString('base64');
   const shutdownMinutes = Math.max(1, Math.round(params.lifetimeHours * 60));
-
-  const dcvBlock =
-    params.sessionType === 'virtual'
-      ? `
-systemctl enable --now dcvserver || true
-sleep 3
-dcv close-session student-session 2>/dev/null || true
-dcv create-session --type=virtual --owner "$DCV_USER" --user "$DCV_USER" student-session || true
-`
-      : `
-# Configure Amazon DCV automatic console session for the created student user
-if [ -f /etc/dcv/dcv.conf ]; then
-  if grep -q '^\\[session-management/automatic-console-session\\]' /etc/dcv/dcv.conf; then
-    sed -i '/^\\[session-management\\/automatic-console-session\\]/,/^\\[/ s/^owner=.*/owner="'"$DCV_USER"'"/' /etc/dcv/dcv.conf
-    grep -q '^owner=' /etc/dcv/dcv.conf || sed -i '/^\\[session-management\\/automatic-console-session\\]/a owner="'"$DCV_USER"'"' /etc/dcv/dcv.conf
-  else
-    printf '\\n[session-management/automatic-console-session]\\nowner="%s"\\n' "$DCV_USER" >> /etc/dcv/dcv.conf
-  fi
-fi
-systemctl enable dcvserver || true
-systemctl restart dcvserver || true
-sleep 3
-# Ensure a console session exists even if automatic-console-session is disabled in the AMI
-dcv list-sessions 2>/dev/null | grep -q 'console' || dcv create-session --type=console --owner "$DCV_USER" console || true
-`;
 
   const script = `#!/bin/bash
 set -euo pipefail
@@ -57,21 +30,16 @@ set -euo pipefail
 DCV_USER="${params.username}"
 DCV_PASS="$(echo '${passwordB64}' | base64 -d)"
 
-# 1. Create student OS account (non-sudo by default)
-if ! id -u "$DCV_USER" >/dev/null 2>&1; then
-  useradd -m -s /bin/bash "$DCV_USER"
-fi
-for grp in video render audio plugdev; do
-  getent group "$grp" >/dev/null 2>&1 && usermod -aG "$grp" "$DCV_USER" || true
-done
+# 1. Ensure user exists and set per-session password via chpasswd
+id -u "$DCV_USER" >/dev/null 2>&1 || useradd -m -s /bin/bash "$DCV_USER"
 printf '%s:%s\\n' "$DCV_USER" "$DCV_PASS" | chpasswd
 unset DCV_PASS
 
-# 2. Configure and start Amazon DCV session
-${dcvBlock.trim()}
+# 2. Ensure Amazon DCV service is active
+systemctl is-active --quiet dcvserver || systemctl start dcvserver || true
 
 # 3. OS-level 6h safety shutdown (paired with InstanceInitiatedShutdownBehavior=terminate)
-shutdown -h +${shutdownMinutes} "ISEP portal 6h automatic shutdown" || true
+shutdown -h +${shutdownMinutes} "ISEP portal automatic shutdown" || true
 
 # 4. Scrub user-data cache from cloud-init directory
 rm -f /var/lib/cloud/instance/user-data.txt /var/lib/cloud/instance/user-data.txt.i /var/lib/cloud/instances/*/user-data.txt* 2>/dev/null || true
@@ -100,12 +68,11 @@ export async function launchSpotInstance(params: LaunchSpotParams): Promise<Laun
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
-  const primaryType = process.env.INSTANCE_TYPE ?? 'g4dn.xlarge';
+  const primaryType = process.env.INSTANCE_TYPE ?? 't3.medium';
   const fallbackTypes = (process.env.FALLBACK_INSTANCE_TYPES ?? '')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
-  const sessionType = process.env.DCV_SESSION_TYPE === 'virtual' ? 'virtual' : 'console';
   const lifetimeHours = Number(process.env.INSTANCE_LIFETIME_HOURS ?? '6');
 
   if (!launchTemplateId) {
@@ -118,11 +85,11 @@ export async function launchSpotInstance(params: LaunchSpotParams): Promise<Laun
   const userDataB64 = buildUbuntuDcvUserData({
     username: params.username,
     password: params.password,
-    sessionType,
     lifetimeHours,
   });
 
   const candidateTypes = [primaryType, ...fallbackTypes.filter((t) => t !== primaryType)];
+  const emailTagSlug = params.email.split('@')[0]?.replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 24) || 'student';
   let lastError: unknown;
 
   for (const instanceType of candidateTypes) {
@@ -143,7 +110,7 @@ export async function launchSpotInstance(params: LaunchSpotParams): Promise<Laun
               {
                 ResourceType: 'instance',
                 Tags: [
-                  { Key: 'Name', Value: `isep-dcv-${params.username}` },
+                  { Key: 'Name', Value: `isep-dcv-${emailTagSlug}` },
                   { Key: 'PortalManaged', Value: 'true' },
                   { Key: 'Project', Value: 'isep-dcv-portal' },
                   { Key: 'StudentEmail', Value: params.email },
@@ -169,7 +136,6 @@ export async function launchSpotInstance(params: LaunchSpotParams): Promise<Laun
         const e = err as { name?: string; Code?: string };
         const code = e.Code ?? e.name ?? '';
         lastError = err;
-        // Retry in next AZ/type only for Spot capacity errors
         if (
           code === 'InsufficientInstanceCapacity' ||
           code === 'Unsupported' ||

@@ -62,19 +62,13 @@ export function generateStrongPassword(length = 16): string {
   return chars.join('');
 }
 
-export function generateStudentCredentials(email: string): {
+export function generateStudentCredentials(username = 'student'): {
   username: string;
   password: string;
 } {
-  const localPart = normalizeEmail(email).split('@')[0] ?? 'student';
-  const sanitized = localPart
-    .replace(/[^a-z0-9]/g, '')
-    .slice(0, 12);
-  const suffix = crypto.randomBytes(2).toString('hex');
-  const base = sanitized.length > 0 ? sanitized : 'user';
-  const username = `isep_${base}_${suffix}`;
+  const safeUser = username.trim().replace(/[^a-zA-Z0-9._-]/g, '') || 'student';
   const password = generateStrongPassword(16);
-  return { username, password };
+  return { username: safeUser, password };
 }
 
 function base64UrlEncode(input: Buffer | string): string {

@@ -142,7 +142,7 @@ export class ApiConstruct extends Construct {
         SUBNET_IDS: compute.publicSubnetIds.join(','),
         INSTANCE_TYPE: config.instanceType,
         FALLBACK_INSTANCE_TYPES: config.fallbackInstanceTypes.join(','),
-        DCV_SESSION_TYPE: config.dcvSessionType,
+        DCV_USERNAME: config.dcvUsername,
         DEFAULT_MAX_INSTANCES: String(config.defaultMaxInstances),
         INSTANCE_LIFETIME_HOURS: String(config.instanceLifetimeHours),
         TERMINATOR_LAMBDA_ARN: this.lifecycleFn.functionArn,

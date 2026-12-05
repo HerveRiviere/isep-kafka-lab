@@ -1,18 +1,16 @@
-export type DcvSessionType = 'console' | 'virtual';
-
 export interface PortalConfig {
   /** AWS deployment region (Paris by default) */
   readonly region: string;
   /** Custom Ubuntu AMI ID with Amazon DCV pre-installed */
   readonly amiId: string;
-  /** EC2 Spot instance type (e.g. g4dn.xlarge, t3.large, m6i.large) */
+  /** EC2 Spot instance type (e.g. t3.medium, g4dn.xlarge) */
   readonly instanceType: string;
   /** Fallback Spot instance types if primary lacks capacity in an AZ */
   readonly fallbackInstanceTypes: string[];
   /** Root EBS volume size in GiB (must be >= AMI snapshot size) */
   readonly rootVolumeSizeGb: number;
-  /** Amazon DCV session type: 'console' (GPU/single display) or 'virtual' (Linux multi-session) */
-  readonly dcvSessionType: DcvSessionType;
+  /** Existing OS user on the Amazon DCV AMI whose password is set per session via chpasswd */
+  readonly dcvUsername: string;
   /** Default global cap on concurrent active student instances */
   readonly defaultMaxInstances: number;
   /** Hard auto-termination lifetime in hours */
@@ -28,22 +26,22 @@ export interface PortalConfig {
 }
 
 /**
- * Default template configuration for the ISEP Amazon DCV Portal.
+ * Default configuration for the ISEP Amazon DCV Portal.
  * Override values directly here, via CDK context (`-c amiId=ami-... -c instanceType=...`),
- * or via environment variables (`AMI_ID`, `INSTANCE_TYPE`, `DCV_SESSION_TYPE`, `COGNITO_DOMAIN_PREFIX`).
+ * or via environment variables (`AMI_ID`, `INSTANCE_TYPE`, `DCV_USERNAME`, `COGNITO_DOMAIN_PREFIX`).
  */
 export const DEFAULT_PORTAL_CONFIG: PortalConfig = {
   region: 'eu-west-3',
-  amiId: 'ami-00000000000000000', // TEMPLATE: replace with your Ubuntu Amazon DCV AMI ID in eu-west-3
-  instanceType: 'g4dn.xlarge', // TEMPLATE: replace with your target Spot instance type (e.g. t3.large, g4dn.xlarge)
-  fallbackInstanceTypes: [], // Optional fallback types if primary Spot capacity is unavailable
-  rootVolumeSizeGb: 50,
-  dcvSessionType: 'console', // 'console' for GPU/standard DCV desktop, or 'virtual' for virtual Linux sessions
+  amiId: 'ami-0f583a097b4dfa104', // isep-kafka-lab-ubuntu2404-kafka44-dcv-20261205
+  instanceType: 't3.medium',
+  fallbackInstanceTypes: ['t3a.medium'],
+  rootVolumeSizeGb: 20,
+  dcvUsername: 'student',
   defaultMaxInstances: 45,
   instanceLifetimeHours: 6,
   adminEmail: 'riviere.herve.isep@gmail.com',
   allowedDomain: 'isep.fr',
-  cognitoDomainPrefix: 'isep-dcv-portal-admin',
+  cognitoDomainPrefix: 'isep-dcv-portal-612742012500',
   projectName: 'isep-dcv-portal',
 };
 
@@ -65,9 +63,6 @@ export function resolvePortalConfig(
     return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
   };
 
-  const sessionTypeRaw = str('dcvSessionType', 'DCV_SESSION_TYPE', DEFAULT_PORTAL_CONFIG.dcvSessionType);
-  const dcvSessionType: DcvSessionType = sessionTypeRaw === 'virtual' ? 'virtual' : 'console';
-
   const fallbackTypesRaw = str(
     'fallbackInstanceTypes',
     'FALLBACK_INSTANCE_TYPES',
@@ -84,7 +79,7 @@ export function resolvePortalConfig(
     instanceType: str('instanceType', 'INSTANCE_TYPE', DEFAULT_PORTAL_CONFIG.instanceType),
     fallbackInstanceTypes,
     rootVolumeSizeGb: num('rootVolumeSizeGb', 'ROOT_VOLUME_SIZE_GB', DEFAULT_PORTAL_CONFIG.rootVolumeSizeGb),
-    dcvSessionType,
+    dcvUsername: str('dcvUsername', 'DCV_USERNAME', DEFAULT_PORTAL_CONFIG.dcvUsername),
     defaultMaxInstances: num('defaultMaxInstances', 'DEFAULT_MAX_INSTANCES', DEFAULT_PORTAL_CONFIG.defaultMaxInstances),
     instanceLifetimeHours: num(
       'instanceLifetimeHours',

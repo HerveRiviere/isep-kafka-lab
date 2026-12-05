@@ -11,7 +11,8 @@
     "cdk": "cdk",
     "synth": "npm run build:frontend && cdk synth --strict",
     "diff": "npm run build:frontend && cdk diff",
-    "deploy": "npm run build:frontend && cdk deploy"
+    "deploy": "npm run build:frontend && cdk deploy",
+    "seed:test": "npx tsx scripts/seed-test-students.ts"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.750.0",
