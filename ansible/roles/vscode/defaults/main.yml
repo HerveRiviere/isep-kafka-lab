@@ -1,6 +1,6 @@
 ---
 # Target Linux user for VS Code settings, extensions, and lab workspace
-vscode_user: "{{ dcv_resolved_user | default(dcv_user | default('ubuntu')) }}"
+vscode_user: "{{ dcv_resolved_user | default(dcv_user | default('student')) }}"
 
 # Swap file (recommended on 4 GB RAM instances such as t3.medium)
 vscode_swap_enabled: true

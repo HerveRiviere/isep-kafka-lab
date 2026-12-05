@@ -10,14 +10,14 @@ This Ansible setup provisions low-cost AWS **EC2 Spot** Ubuntu 24.04 LTS instanc
 |---|---|
 | [`site.yml`](site.yml) | End-to-end deployment: runs `provision_ec2.yml`, `install_dcv.yml`, `install_kafka.yml`, and `install_vscode.yml` |
 | [`provision_ec2.yml`](provision_ec2.yml) | Provisions Security Group, Spot Launch Template, EC2 Spot instance(s), writes `inventory/inventory`, and waits for SSH |
-| [`install_dcv.yml`](install_dcv.yml) | Standalone playbook installing XFCE/MATE + Google Chrome + Amazon DCV on hosts in `[isep_kafka]` |
+| [`install_dcv.yml`](install_dcv.yml) | Standalone playbook installing XFCE/MATE + Google Chrome (default browser & PDF viewer, managed bookmarks for Prometheus & GitHub report template) + Amazon DCV on hosts in `[isep_kafka]` |
 | [`install_kafka.yml`](install_kafka.yml) | Standalone playbook installing OpenJDK 21 + Apache Kafka 4.4.0 (KRaft controller + 3 brokers) + Prometheus 3.16.0 / JMX Exporter on hosts in `[isep_kafka]` |
-| [`install_vscode.yml`](install_vscode.yml) | Standalone playbook installing 2 GB swap, Gradle 8.14.3, VS Code + Java Extension Pack, and the student lab workspace on hosts in `[isep_kafka]` |
+| [`install_vscode.yml`](install_vscode.yml) | Standalone playbook installing 2 GB swap, Gradle 8.14.3, VS Code + Java Extension Pack, student lab workspace, and Desktop shortcuts (VS Code & lab instructions PDF) on hosts in `[isep_kafka]` |
 | [`destroy_ec2.yml`](destroy_ec2.yml) | Terminates tagged EC2 Spot instance(s) and removes Launch Template, Security Group, and generated inventory |
 | `roles/ec2_spot` | Declarative AWS EC2 Spot provisioning & teardown using `amazon.aws` |
-| `roles/dcv` | Idempotent Ubuntu 24.04 desktop + Amazon DCV setup (`ansible.builtin` only) |
+| `roles/dcv` | Idempotent Ubuntu 24.04 desktop + Google Chrome (bookmarks & PDF handler) + Amazon DCV setup (`ansible.builtin` only) |
 | `roles/kafka` | Idempotent Apache Kafka 4.4.0 KRaft cluster (`kafka-controller` on `9099` + `kafka-1`/`kafka-2`/`kafka-3` on `9092`/`9093`/`9094`) + Prometheus (`9090`) & JMX Exporter (`9192`–`9194`, `9199`) |
-| `roles/vscode` | Idempotent VS Code + Java Pack + Gradle 8.14.3 + 2 GB swap + `isep-kafka-lab` workspace & Desktop shortcut |
+| `roles/vscode` | Idempotent VS Code + Java Pack + Gradle 8.14.3 + 2 GB swap + `isep-kafka-lab` workspace & Desktop shortcuts (VS Code & `kafka_lab_instructions.pdf`) |
 
 ### Prerequisites
 
@@ -44,7 +44,7 @@ This Ansible setup provisions low-cost AWS **EC2 Spot** Ubuntu 24.04 LTS instanc
    Ansible will interactively prompt for:
    - `ec2_key_name`: AWS EC2 SSH key pair name (e.g. `my_key`)
    - `ec2_ssh_private_key_file`: local path to your `.pem` file (e.g. `~/.ssh/my_key.pem`; leave empty if using SSH agent or `ec2_create_key_pair=true`)
-   - `dcv_user`: Linux username for the DCV session (default: `ubuntu`; created automatically if it does not exist)
+   - `dcv_user`: Linux username for the DCV session (default: `student`; created automatically if it does not exist)
    - `dcv_password`: password for the DCV session user (masked + confirmation)
 
    Or pass the key pair non-interactively / let Ansible **auto-create a temporary key pair** under `inventory/` (gitignored):
@@ -124,3 +124,15 @@ Defaults are defined in [`roles/ec2_spot/defaults/main.yml`](roles/ec2_spot/defa
     -e "ec2_instance_count=3" \
     -e "dcv_desktop_env=mate"
   ```
+
+### Deploying a Classroom from a Golden AMI (User Data Password)
+
+To launch many student instances rapidly without running Ansible on lab day:
+
+1. Provision a single clean instance with `site.yml` (default `dcv_user=student`), stop it cleanly (`sudo poweroff`), and create an **AMI** in AWS EC2.
+2. Create an EC2 **Launch Template** referencing that AMI with a student Security Group (port `8443/TCP+UDP` only, SSH port `22` closed).
+3. Set the session password at boot time in **Advanced details → User data** (executed automatically on first boot of each new instance by `cloud-init`):
+   ```bash
+   #!/bin/bash
+   echo 'student:ChangeMeForLabDay!' | chpasswd
+   ```

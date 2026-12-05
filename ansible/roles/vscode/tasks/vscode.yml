@@ -33,6 +33,8 @@
     group: "{{ vscode_user }}"
     mode: "0755"
   loop:
+    - "/home/{{ vscode_user }}/.config"
+    - "/home/{{ vscode_user }}/.config/Code"
     - "/home/{{ vscode_user }}/.config/Code/User"
     - "/home/{{ vscode_user }}/.vscode"
 

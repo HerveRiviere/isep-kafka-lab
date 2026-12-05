@@ -6,7 +6,7 @@
   vars_prompt:
     - name: dcv_user
       prompt: "Linux username for the Amazon DCV session"
-      default: "ubuntu"
+      default: "student"
       private: false
 
     - name: dcv_password
