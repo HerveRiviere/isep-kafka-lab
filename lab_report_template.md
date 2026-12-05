@@ -12,7 +12,7 @@ Answer...
 ## Question 2: Can an event inside Kafka be modified?
 
 
-## Question 3: Can a Kafka cluster still work if the Zookeeper cluster is unavailable?
+## Question 3: Can a Kafka cluster still work properly if the KRaft controller quorum is unavailable?
 
 
 ## Question 4: Based on Prometheus metric, which broker id is receiving the load?
