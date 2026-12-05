@@ -32,4 +32,6 @@ vscode_lab_repo_branch: master
 vscode_lab_repo_dir: "/home/{{ vscode_user }}/isep-kafka-lab"
 vscode_lab_project_dir: "{{ vscode_lab_repo_dir }}/lab/isep-kafka"
 vscode_lab_startup_file: "{{ vscode_lab_project_dir }}/src/main/java/edu/isep/ii3502/kafka/BasicProducer.java"
+vscode_lab_instructions_pdf: "{{ vscode_lab_repo_dir }}/kafka_lab_instructions.pdf"
+vscode_lab_instructions_desktop_name: "kafka_lab_instructions.pdf"
 vscode_prewarm_gradle_cache: true

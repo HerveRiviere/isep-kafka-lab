@@ -161,3 +161,49 @@
   args:
     executable: /bin/bash
   changed_when: vscode_desktop_shortcut.changed
+
+- name: Check if lab instructions PDF exists in cloned repository
+  ansible.builtin.stat:
+    path: "{{ vscode_lab_instructions_pdf }}"
+  register: vscode_lab_pdf_stat
+
+- name: Place lab instructions PDF link on Desktop for {{ vscode_user }}
+  ansible.builtin.file:
+    src: "{{ vscode_lab_instructions_pdf }}"
+    dest: "/home/{{ vscode_user }}/Desktop/{{ vscode_lab_instructions_desktop_name }}"
+    state: link
+    owner: "{{ vscode_user }}"
+    group: "{{ vscode_user }}"
+    follow: false
+  when: vscode_lab_pdf_stat.stat.exists
+
+- name: Check if Google Chrome desktop entry is installed
+  ansible.builtin.stat:
+    path: /usr/share/applications/google-chrome.desktop
+  register: vscode_chrome_desktop_stat
+
+- name: Ensure Google Chrome is default PDF viewer when installed (standalone support)
+  when: vscode_chrome_desktop_stat.stat.exists
+  block:
+    - name: Ensure user .config directory exists for MIME associations
+      ansible.builtin.file:
+        path: "/home/{{ vscode_user }}/.config"
+        state: directory
+        owner: "{{ vscode_user }}"
+        group: "{{ vscode_user }}"
+        mode: "0755"
+
+    - name: Check current default application for PDF files
+      ansible.builtin.command: >-
+        runuser -u {{ vscode_user }} --
+        xdg-mime query default application/pdf
+      register: vscode_pdf_mime_check
+      changed_when: false
+      failed_when: false
+
+    - name: Set Google Chrome as default PDF viewer for {{ vscode_user }}
+      ansible.builtin.command: >-
+        runuser -u {{ vscode_user }} --
+        xdg-mime default google-chrome.desktop application/pdf
+      when: (vscode_pdf_mime_check.stdout | trim) != "google-chrome.desktop"
+      changed_when: true
