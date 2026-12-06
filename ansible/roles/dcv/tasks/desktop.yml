@@ -106,20 +106,77 @@
         owner: root
         group: root
         mode: "0755"
-      when:
-        - dcv_chrome_bookmarks_enabled | bool
-        - (dcv_chrome_bookmarks | length) > 0
 
-    - name: Deploy Google Chrome managed bookmarks policy (Prometheus & Lab Report Template)
+    - name: Deploy Google Chrome managed policies (suppress startup popups + managed bookmarks)
       ansible.builtin.template:
         src: chrome-policies.json.j2
         dest: /etc/opt/chrome/policies/managed/isep-kafka-lab.json
         owner: root
         group: root
         mode: "0644"
-      when:
-        - dcv_chrome_bookmarks_enabled | bool
-        - (dcv_chrome_bookmarks | length) > 0
+
+    - name: Deploy Chrome initial_preferences to skip first-run UI
+      ansible.builtin.copy:
+        dest: /opt/google/chrome/initial_preferences
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          {
+            "distribution": {
+              "skip_first_run_ui": true,
+              "suppress_first_run_default_browser_prompt": true,
+              "make_chrome_default": false,
+              "make_chrome_default_for_user": false,
+              "do_not_create_desktop_shortcut": true,
+              "do_not_create_quick_launch_shortcut": true
+            }
+          }
+
+    - name: Ensure Google Chrome user profile directory exists for First Run sentinel
+      ansible.builtin.file:
+        path: "/home/{{ dcv_user }}/.config/google-chrome"
+        state: directory
+        owner: "{{ dcv_user }}"
+        group: "{{ dcv_user }}"
+        mode: "0700"
+
+    - name: Create Google Chrome First Run sentinel file (skips Linux GTK welcome dialog)
+      ansible.builtin.copy:
+        dest: "/home/{{ dcv_user }}/.config/google-chrome/First Run"
+        content: ""
+        owner: "{{ dcv_user }}"
+        group: "{{ dcv_user }}"
+        mode: "0644"
+        force: false
+
+    - name: Ensure user local desktop applications directory exists
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ dcv_user }}"
+        group: "{{ dcv_user }}"
+        mode: "0755"
+      loop:
+        - "/home/{{ dcv_user }}/.local"
+        - "/home/{{ dcv_user }}/.local/share"
+        - "/home/{{ dcv_user }}/.local/share/applications"
+
+    - name: Copy system google-chrome.desktop to user applications directory for flag override
+      ansible.builtin.copy:
+        src: /usr/share/applications/google-chrome.desktop
+        dest: "/home/{{ dcv_user }}/.local/share/applications/google-chrome.desktop"
+        remote_src: true
+        owner: "{{ dcv_user }}"
+        group: "{{ dcv_user }}"
+        mode: "0644"
+        force: false
+
+    - name: Pass --password-store=basic and --no-first-run in user google-chrome.desktop (prevents keyring prompt)
+      ansible.builtin.replace:
+        path: "/home/{{ dcv_user }}/.local/share/applications/google-chrome.desktop"
+        regexp: '^(Exec=/usr/bin/google-chrome-stable)(?!.*--password-store=basic)(.*)$'
+        replace: '\1 --password-store=basic --no-first-run --no-default-browser-check\2'
 
 - name: Allow remote DCV desktop applets in Polkit without password prompts
   ansible.builtin.template:

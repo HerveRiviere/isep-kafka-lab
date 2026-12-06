@@ -1,6 +1,16 @@
-{{
-  {
-    "BookmarkBarEnabled": true,
-    "ManagedBookmarks": [{"toplevel_name": dcv_chrome_bookmarks_folder}] + dcv_chrome_bookmarks
-  } | to_nice_json
-}}
+{% set policies = {
+  "DefaultBrowserSettingEnabled": false,
+  "MetricsReportingEnabled": false,
+  "BrowserSignin": 0,
+  "SyncDisabled": true,
+  "PromotionalTabsEnabled": false,
+  "PrivacySandboxPromptEnabled": false,
+  "PasswordManagerEnabled": false
+} %}
+{% if (dcv_chrome_bookmarks_enabled | bool) and ((dcv_chrome_bookmarks | length) > 0) %}
+{% set _ = policies.update({
+  "BookmarkBarEnabled": true,
+  "ManagedBookmarks": [{"toplevel_name": dcv_chrome_bookmarks_folder}] + dcv_chrome_bookmarks
+}) %}
+{% endif %}
+{{ policies | to_nice_json }}
