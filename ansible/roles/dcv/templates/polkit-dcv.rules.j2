@@ -1,0 +1,11 @@
+// Allow desktop session applets (color management, package refresh, network)
+// in remote Amazon DCV virtual sessions without password prompts.
+polkit.addRule(function(action, subject) {
+    if (subject.isInGroup("dcv")) {
+        if (action.id.indexOf("org.freedesktop.color-manager.") === 0 ||
+            action.id.indexOf("org.freedesktop.packagekit.") === 0 ||
+            action.id.indexOf("org.freedesktop.NetworkManager.") === 0) {
+            return polkit.Result.YES;
+        }
+    }
+});

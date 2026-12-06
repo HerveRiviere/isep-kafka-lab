@@ -32,6 +32,21 @@ dcv_autostart_session: true
 # Optional X11 keyboard layout (e.g., "fr" for AZERTY; empty string keeps system default)
 dcv_keyboard_layout: ""
 
+# Suppress Polkit password prompts for remote DCV virtual sessions (Ubuntu 24.04 polkitd)
+dcv_configure_polkit: true
+
+# XDG autostart entries hidden for dcv_user (avoids polkit/keyring popups, screen locks, and saves RAM)
+dcv_disabled_autostart_apps:
+  - xiccd.desktop
+  - nm-applet.desktop
+  - print-applet.desktop
+  - org.gnome.Evolution-alarm-notify.desktop
+  - light-locker.desktop
+  - xscreensaver.desktop
+  - gnome-keyring-pkcs11.desktop
+  - gnome-keyring-secrets.desktop
+  - gnome-keyring-ssh.desktop
+
 # Official Amazon DCV download URLs for Ubuntu 24.04 LTS
 dcv_gpg_key_url: "https://d1uj6qtbmh3dt5.cloudfront.net/NICE-GPG-KEY"
 dcv_archive_base_url: "https://d1uj6qtbmh3dt5.cloudfront.net"

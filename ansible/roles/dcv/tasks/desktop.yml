@@ -120,3 +120,37 @@
       when:
         - dcv_chrome_bookmarks_enabled | bool
         - (dcv_chrome_bookmarks | length) > 0
+
+- name: Allow remote DCV desktop applets in Polkit without password prompts
+  ansible.builtin.template:
+    src: polkit-dcv.rules.j2
+    dest: /etc/polkit-1/rules.d/45-dcv-desktop.rules
+    owner: root
+    group: root
+    mode: "0644"
+  when: dcv_configure_polkit | bool
+
+- name: Disable noisy desktop autostart applets for {{ dcv_user }}
+  when: (dcv_disabled_autostart_apps | length) > 0
+  block:
+    - name: Ensure user XDG autostart directory exists
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ dcv_user }}"
+        group: "{{ dcv_user }}"
+        mode: "0755"
+      loop:
+        - "/home/{{ dcv_user }}/.config"
+        - "/home/{{ dcv_user }}/.config/autostart"
+
+    - name: Hide unnecessary XDG autostart entries (colord, network, printer, evolution, lockers, keyring)
+      ansible.builtin.copy:
+        dest: "/home/{{ dcv_user }}/.config/autostart/{{ item }}"
+        content: |
+          [Desktop Entry]
+          Hidden=true
+        owner: "{{ dcv_user }}"
+        group: "{{ dcv_user }}"
+        mode: "0644"
+      loop: "{{ dcv_disabled_autostart_apps }}"
