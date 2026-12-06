@@ -26,6 +26,10 @@ dcv_chrome_bookmarks:
 # Enable QUIC/UDP transport on port 8443 for the native Amazon DCV client
 dcv_enable_quic: true
 
+# Mouse/touchpad scroll wheel threshold in /etc/dcv/dcv.conf [input]
+# (DCV default is 300; lower values = faster scrolling, 100 works well on touchpads)
+dcv_mouse_wheel_sensitivity: 100
+
 # Create a systemd unit to recreate the virtual session automatically on boot
 dcv_autostart_session: true
 

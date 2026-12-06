@@ -45,6 +45,19 @@
     line: "enable-quic-frontend={{ (dcv_enable_quic | bool) | lower }}"
   notify: Restart dcvserver
 
+- name: Check current mouse-wheel-sensitivity in /etc/dcv/dcv.conf
+  ansible.builtin.command: dcv get-config --section input --key mouse-wheel-sensitivity
+  register: dcv_wheel_sensitivity_check
+  changed_when: false
+  failed_when: false
+
+- name: Configure mouse-wheel-sensitivity ({{ dcv_mouse_wheel_sensitivity }}) in /etc/dcv/dcv.conf
+  ansible.builtin.command: >-
+    dcv set-config --section input --key mouse-wheel-sensitivity {{ dcv_mouse_wheel_sensitivity }}
+  when: (dcv_wheel_sensitivity_check.stdout | trim) != (dcv_mouse_wheel_sensitivity | string)
+  changed_when: true
+  notify: Restart dcvserver
+
 - name: Enable and start dcvserver service
   ansible.builtin.systemd:
     name: dcvserver
