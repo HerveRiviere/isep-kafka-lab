@@ -39,6 +39,7 @@ kafka_brokers:
     metrics_port: 9194
 
 # Lab-friendly internal topic & group coordinator defaults
+kafka_auto_create_topics_enable: false
 kafka_num_partitions: 1
 kafka_offsets_topic_replication_factor: 1
 kafka_transaction_state_log_replication_factor: 1

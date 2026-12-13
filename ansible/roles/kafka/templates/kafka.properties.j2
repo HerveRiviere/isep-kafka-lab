@@ -22,6 +22,7 @@ socket.request.max.bytes=104857600
 ############################# Log Basics #############################
 
 log.dirs=/var/kafka-{{ kafka_broker.id }}
+auto.create.topics.enable={{ (kafka_auto_create_topics_enable | bool) | lower }}
 num.partitions={{ kafka_num_partitions }}
 num.recovery.threads.per.data.dir=1
 
