@@ -5,6 +5,7 @@
 \usepackage{mdframed}
 \usepackage[shortlabels]{enumitem}
 \usepackage{indentfirst}
+\usepackage{xurl}
 \usepackage{hyperref}
 \usepackage{float}
 \usepackage{upquote}
@@ -17,22 +18,24 @@
 }
 
 \pagestyle{fancy}
+\setlength{\headheight}{14pt}
+\emergencystretch=3em
 
 \newcounter{question}
 \newenvironment{question}
-    { \begin{mdframed}[backgroundcolor=gray!20] \textbf{Question \arabic{question} : } \stepcounter{question} \\}
+    { \begin{mdframed}[backgroundcolor=gray!20, nobreak=true] \textbf{Question \arabic{question} : } \stepcounter{question} \\}
     {  \end{mdframed}}
 
 \newenvironment{warning}
-    { \begin{mdframed}[backgroundcolor=blue!20] \textbf{Warning : } }
+    { \begin{mdframed}[backgroundcolor=blue!20, nobreak=true] \textbf{Warning : } }
     {  \end{mdframed}}
 
 \newenvironment{info}
-    { \begin{mdframed}[backgroundcolor=brown!20] \itshape }
+    { \begin{mdframed}[backgroundcolor=brown!20, nobreak=true] \itshape }
     {  \end{mdframed}}
 
 \newenvironment{code}
-    { \begin{mdframed} }    {  \end{mdframed}}
+    { \begin{mdframed}[nobreak=true] }    {  \end{mdframed}}
 
 \renewcommand{\qed}{\quad\qedsymbol}
 
@@ -55,7 +58,7 @@
 
 \section{Lab report : grade, format and due date}
 
-You need to provide a lab report containing your answers to the lab questions before \underline{the due date announced on Moodle}.
+You need to submit a lab report with your answers before \underline{the due date announced on Moodle}.
 
 \vspace{5mm}
 This lab report :
@@ -76,6 +79,7 @@ Don't hesitate to reach the teacher for any help or question about this lab.
 
 Answers to all questions will be posted on Moodle one week after the lab.
 
+\newpage
 \section{Kafka use cases}
 \begin{question}
   Indicate if Apache Kafka can fit \underline{or not} with the following use cases :
@@ -102,11 +106,32 @@ An event inside Kafka can be modified.
 \section{The lab environment : a fully configured remote desktop}
 A Linux desktop accessible with \textbf{Amazon DCV} was configured for each student. Only a web browser like Chrome, Edge or Firefox is needed (you can also optionally use the native Amazon DCV client).
 
-Connect to \texttt{https://<YOUR\_INSTANCE\_IP>:8443} and accept the self-signed certificate warning in your browser. If not yet given, ask the instructor for your IP, username and password.
+Connect to \texttt{https://<YOUR\_INSTANCE\_IP>:8443}. If not yet given, ask the instructor for your IP, username and password.
 
 \begin{warning}
-Be careful with keyboard shortcuts when copying and pasting commands :\\
-\textbf{For Mac users} : Please use ``Windows-like'' shortcuts inside the remote desktop (so \texttt{CTRL + C} and not \texttt{CMD + C}).
+When opening the session, your browser will display a security warning (\textit{``Your connection is not private''} / \texttt{NET::ERR\_CERT\_AUTHORITY\_INVALID}). You need to accept the \textbf{self-signed SSL certificate} to continue : click \textbf{Advanced} (\textit{Paramètres avancés}), then \textbf{Proceed to \texttt{<YOUR\_INSTANCE\_IP>} (unsafe)} (\textit{Continuer vers le site ... (dangereux)}).
+
+\vspace{2mm}
+This warning appears because the lab desktop is reached through a raw IP address and not a domain name : a certificate signed by a public certificate authority cannot be issued for it, so a self-signed certificate is used instead. The connection is still encrypted and \textbf{there is no particular danger} in accepting it for this lab.
+\end{warning}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=10cm]{selfSignedCert.png}
+\caption{Accepting the self-signed certificate (Google Chrome) : click \textbf{Advanced}, then \textbf{Proceed to \texttt{<YOUR\_INSTANCE\_IP>} (unsafe)}}
+\end{figure}
+
+\begin{warning}
+\textbf{Shared clipboard (copy / paste between your computer and the remote desktop)} :\\
+With \textbf{Google Chrome} or \textbf{Microsoft Edge}, the clipboard can be shared between your computer and the remote desktop, so you can directly copy commands from this PDF and paste them in the remote desktop (and the other way around).
+\begin{enumerate}
+    \item The first time you copy or paste inside the session, the browser asks to allow the site to \textit{``See text and images copied to the clipboard''} : click \textbf{Allow} (\textit{Autoriser}).
+    \item If you missed or refused the prompt : click the icon on the left of the address bar, open \textbf{Site settings}, set \textbf{Clipboard} to \textbf{Allow}, then reload the page.
+\end{enumerate}
+With Firefox or Safari, automatic clipboard sharing is not supported : use the \textbf{Clipboard} menu of the DCV toolbar (top of the screen) to transfer text manually.
+
+\vspace{2mm}
+\textbf{For Mac users} : copy on your Mac with the usual \texttt{CMD + C}, but \underline{inside the remote desktop} (Linux) use ``Windows-like'' shortcuts : \texttt{CTRL + C} / \texttt{CTRL + V} (and \texttt{CTRL + SHIFT + V} in a terminal), not \texttt{CMD + C} / \texttt{CMD + V}.
 \end{warning}
 
 \begin{warning}
@@ -134,7 +159,7 @@ Running a single KRaft controller and multiple Kafka brokers on the same server 
 All the Java code used in this lab and all the Ansible code to set up the environment are available on GitHub : \href{https://github.com/HerveRiviere/isep-kafka-lab}{https://github.com/HerveRiviere/isep-kafka-lab}
 
 \section{Why KRaft (Cluster Metadata \& Controller) ?}
-\subsection{Initial checks before starting to play...}
+\subsection[Initial checks]{Initial checks before starting to play...}
 In a terminal, execute the following commands to check that all services are running. Each command should show \texttt{active (running)}.
 
 \begin{warning}
@@ -150,6 +175,10 @@ sudo systemctl status kafka-3
 sudo systemctl status prometheus\end{verbatim}
 \end{code}
 
+\begin{info}
+The \texttt{systemctl status} command displays its output in a pager and does not return to the prompt by itself : press \texttt{q} (or \texttt{CTRL + C}) to quit it before typing the next command.
+\end{info}
+
 If one service is indicated as dead or inactive, you can restart it with the following command. If it does not fix the issue, please call the instructor.
 
 \begin{code}
@@ -159,7 +188,7 @@ sudo systemctl start <service>
     \end{verbatim}
 \end{code}
 
-\subsection{KRaft, Kafka's built-in consensus and metadata layer}
+\subsection[KRaft consensus \& metadata]{KRaft, Kafka's built-in consensus and metadata layer}
 Historically, Apache Kafka relied on an external component called \textbf{Apache ZooKeeper} to coordinate brokers. Starting with Apache Kafka 4.0, ZooKeeper was completely removed and replaced by \textbf{KRaft} (Kafka Raft), a built-in consensus protocol run by dedicated controller nodes.
 
 The KRaft controller allows Kafka brokers to :
@@ -173,12 +202,18 @@ The KRaft controller allows Kafka brokers to :
 The KRaft controller only stores Kafka cluster metadata. Kafka event data (your messages) is stored on the local filesystem of the Kafka brokers.
 \end{warning}
 
-\subsection{Inspect the KRaft quorum and cluster metadata}
+\subsection[Inspect KRaft quorum]{Inspect the KRaft quorum and cluster metadata}
 
 You can inspect the KRaft quorum (controller \texttt{node.id=100} on port \texttt{9099}) and the active brokers using Kafka's built-in CLI tools in a terminal :
 
 \begin{code}
     \begin{verbatim}
+# The "\" character allows splitting a command across multiple lines.
+# You don't need to add it if you type the command on a single line.
+#
+# We provide all three brokers in --bootstrap-server so the CLI can
+# always reach the cluster even if one broker is temporarily stopped.
+
 # Display the KRaft metadata quorum status (leader controller + broker observers)
 /opt/kafka/bin/kafka-metadata-quorum.sh \
   --bootstrap-server localhost:9092,localhost:9093,localhost:9094 \
@@ -208,9 +243,9 @@ sudo systemctl start kafka-1
     \end{verbatim}
 \end{code}
 
-\begin{warning}
-Inspecting the KRaft quorum manually is done here to show how Kafka manages cluster metadata internally. In day-to-day usage, Kafka CLI tools (such as \texttt{kafka-topics.sh}) connect via \texttt{--bootstrap-server} and interact with the controller transparently.
-\end{warning}
+\begin{question}
+  What does \texttt{unfenced} mean for a Kafka broker ? In which cases can a broker be reported as \texttt{fenced} ?
+\end{question}
 
 \begin{question}
   Can a Kafka cluster still work properly if the KRaft controller quorum is unavailable ?
@@ -226,24 +261,26 @@ The first step is to create a topic that we can then use in our Kafka producer (
 /opt/kafka/bin/kafka-topics.sh --create --topic my-topic-rf1-p1 \
   --replication-factor 1 --partitions 1 \
   --bootstrap-server localhost:9092,localhost:9093,localhost:9094
-
-# The "\" character allows splitting a command across multiple lines.
-# You don't need to add it if you type the command on a single line.
-#
-# We provide all three brokers in --bootstrap-server so the CLI can
-# always reach the cluster even if one broker is temporarily stopped.
     \end{verbatim}
 \end{code}
 \subsection{Produce messages}
-Double-click the \textbf{ISEP Kafka Lab (VS Code)} icon on your Desktop : Visual Studio Code will open the \texttt{lab/isep-kafka} project directly on \texttt{edu.isep.ii3502.kafka.BasicProducer}.
+Double-click the \textbf{ISEP Kafka Lab (VS Code)} icon on your Desktop : Visual Studio Code will open the \texttt{lab/isep-kafka} project directly on \texttt{edu.isep.ii3502.kafka.BasicProducer}. The other Java classes of the lab can be opened from the \textbf{Explorer} panel (left sidebar), under \texttt{src/main/java/edu/isep/ii3502/kafka}.
 
-To run a Java class with a convenient red \textbf{Stop} button ($\blacksquare$) in the floating toolbar, click \textbf{Debug} right above \texttt{public static void main} (or open the \textbf{Run and Debug} panel on the left sidebar and click the green play button next to \texttt{BasicProducer}).
+\vspace{2mm}
+Wait until the status bar (bottom of the window) displays \textbf{Java: Ready}, then run the class opened in the editor by clicking the \textbf{Run Java} button ($\triangleright$) in the top-right corner of the editor (red box in the screenshot below). You can also click \textbf{Run} right above \texttt{public static void main}.
+
+\vspace{2mm}
+The program output is displayed in the terminal panel at the bottom of the window. To stop a running class, click the red \textbf{Stop} button ($\blacksquare$) in the floating toolbar at the top of the window.
 
 \begin{figure}[H]
-\includegraphics[width=8cm]{runJava.png}
-\caption{Running a Java class in the IDE (in VS Code, click \textbf{Debug} above \texttt{main} or use the \textbf{Run and Debug} panel)}
 \centering
+\includegraphics[width=14cm]{vscode.png}
+\caption{Running a Java class in VS Code : click the \textbf{Run Java} button ($\triangleright$, top-right corner of the editor) or \textbf{Run} above \texttt{main}}
 \end{figure}
+
+\begin{info}
+To run a second instance of the same class (needed later in the lab), click \textbf{Run Java} again while the first instance is running : if VS Code asks whether to start another instance, confirm it.
+\end{info}
 
 By opening Prometheus (\texttt{http://localhost:9090} in Google Chrome), type the following query in the expression field :
 \begin{code}
@@ -252,16 +289,16 @@ kafka_server_topic_messagesinpersec{topic="my-topic-rf1-p1"}
   \end{verbatim}
 \end{code}
 
-You should be able to observe the number of messages per second in your topic (click on \textbf{Graph} to see the metric history) and read the \texttt{broker\_id} receiving the load (\underline{if needed scroll down the page to see the graph legend}).
+You should be able to observe the number of messages per second in your topic (click on \textbf{Graph} to see the metric history) and read the \texttt{broker\_id} receiving the load (\textbf{if needed, scroll down the page to see the graph legend}).
 
 \begin{question}
   Based on the Prometheus metric, which \texttt{broker\_id} is receiving the load ?
 \end{question}
 
 \begin{figure}[H]
-\includegraphics[width=8cm]{prometheus.png}
-\caption{Number of messages per second in Prometheus}
 \centering
+\includegraphics[width=10cm]{prometheus.png}
+\caption{Number of messages per second in Prometheus}
 \end{figure}
 
 \subsection{Consume messages}
@@ -274,7 +311,7 @@ Follow the instructions in the code comments to consume from the beginning, from
 \end{question}
 
 \section{Experiment failure}
-\subsection{Failure with a non-replicated topic}
+\subsection[Failure (non-replicated)]{Failure with a non-replicated topic}
 
 Keep the producer and consumer applications running. Go back to Prometheus and check with the metric label which Kafka broker is handling the load.
 
@@ -298,6 +335,14 @@ sudo systemctl start kafka-2 # if broker_id 2 was handling the load
     \end{verbatim}
 \end{code}
 
+Now stop both Java applications (producer and consumer) in VS Code : click \underline{twice} on the red \textbf{Stop} button ($\blacksquare$) of the floating toolbar at the top of the window. Each click stops the application currently selected in the drop-down list next to the button (here \texttt{BasicConsumer} first, then \texttt{BasicProducer}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=14cm]{vscodeStop.png}
+\caption{Stopping the running Java applications : click twice on the \textbf{Stop} button (once for the consumer, once for the producer)}
+\end{figure}
+
 \subsection{Create a replicated topic}
 Execute the following command to create a topic with a replication factor of two :
 
@@ -320,7 +365,7 @@ Check the status of your new topic with the following command :
 Take note of the leader ID indicated.
 
 \vspace{3mm}
-Modify the Java code of the producer and consumer (\texttt{TOPIC} variable) to change the topic name to \texttt{my-topic-rf2-p1}, save the files, and restart both applications.
+Modify the Java code of the producer and consumer (\texttt{TOPIC} variable) to change the topic name to \texttt{my-topic-rf2-p1}, save the files, and run both applications again (\textbf{Run Java} button).
 \vspace{3mm}
 
 Perform the same operation as in the previous section and stop the broker handling the load (update the topic name to \texttt{my-topic-rf2-p1} in Prometheus to identify the active \texttt{broker\_id}). What is happening ? Is the application now fault-tolerant ?
