@@ -1,99 +1,358 @@
-\documentclass{article}
-\usepackage[margin=1in]{geometry}
-\usepackage{amsmath,amsthm,amssymb,amsfonts, fancyhdr, color, comment, graphicx, environ}
+\documentclass[10pt,a4paper]{article}
+
+% --- Encoding & Modern Typography ---
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[scaled=0.92]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{microtype}
+\usepackage{upquote}
+\usepackage{parskip}
+\linespread{1.15}
+
+% --- Layout & Utilities ---
+\usepackage[top=2.0cm, bottom=2.0cm, left=2cm, right=2cm, headheight=21pt]{geometry}
+\usepackage{amsmath,amssymb}
 \usepackage{xcolor}
-\usepackage{mdframed}
+\usepackage{graphicx}
+\usepackage{float}
 \usepackage[shortlabels]{enumitem}
-\usepackage{indentfirst}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{titlesec}
+\usepackage[most]{tcolorbox}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,shapes.geometric}
 \usepackage{xurl}
 \usepackage{hyperref}
-\usepackage{float}
-\usepackage{upquote}
+
+% --- Color Palette (Kafka & Cloud Engineering) ---
+\definecolor{slateDark}{HTML}{0F172A}
+\definecolor{slateMid}{HTML}{334155}
+\definecolor{slateMuted}{HTML}{64748B}
+\definecolor{slateBorder}{HTML}{CBD5E1}
+\definecolor{slateBg}{HTML}{F8FAFC}
+\definecolor{slatePill}{HTML}{F1F5F9}
+
+\definecolor{accentCyan}{HTML}{0284C7}
+\definecolor{accentIndigo}{HTML}{1E3A8A}
+\definecolor{indigoBg}{HTML}{EFF6FF}
+
+\definecolor{warnAmber}{HTML}{D97706}
+\definecolor{warnBg}{HTML}{FFFBEB}
+\definecolor{warnText}{HTML}{92400E}
+
+\definecolor{tipTeal}{HTML}{0D9488}
+\definecolor{tipBg}{HTML}{F0FDFA}
+\definecolor{tipText}{HTML}{115E59}
+
+\definecolor{bonusPurple}{HTML}{7C3AED}
+\definecolor{bonusBg}{HTML}{F5F3FF}
+
+\definecolor{gradeGreen}{HTML}{15803D}
+\definecolor{gradeGreenBg}{HTML}{DCFCE7}
+\definecolor{gradeBlue}{HTML}{1D4ED8}
+\definecolor{gradeBlueBg}{HTML}{DBEAFE}
+\definecolor{gradeAmber}{HTML}{B45309}
+\definecolor{gradeAmberBg}{HTML}{FEF3C7}
+\definecolor{gradeRed}{HTML}{B91C1C}
+\definecolor{gradeRedBg}{HTML}{FEE2E2}
 
 \hypersetup{
     colorlinks=true,
-    linkcolor=blue,
-    filecolor=magenta,
-    urlcolor=blue,
+    linkcolor=accentCyan,
+    filecolor=accentCyan,
+    urlcolor=accentCyan,
+    pdftitle={II 3502 - Lab: Introduction to Apache Kafka},
+    pdfauthor={Herve RIVIERE}
 }
 
-\pagestyle{fancy}
-\setlength{\headheight}{14pt}
 \emergencystretch=3em
-
-\newcounter{question}
-\newenvironment{question}
-    { \begin{mdframed}[backgroundcolor=gray!20, nobreak=true] \textbf{Question \arabic{question} : } \stepcounter{question} \\}
-    {  \end{mdframed}}
-
-\newenvironment{warning}
-    { \begin{mdframed}[backgroundcolor=blue!20, nobreak=true] \textbf{Warning : } }
-    {  \end{mdframed}}
-
-\newenvironment{info}
-    { \begin{mdframed}[backgroundcolor=brown!20, nobreak=true] \itshape }
-    {  \end{mdframed}}
-
-\newenvironment{code}
-    { \begin{mdframed}[nobreak=true] }    {  \end{mdframed}}
-
-\renewcommand{\qed}{\quad\qedsymbol}
-
-% prevent line break in inline mode
 \binoppenalty=\maxdimen
 \relpenalty=\maxdimen
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%Fill in the appropriate information below
-\rhead{ISEP - II 3502}
-\chead{\textbf{Lab : Introduction to Apache Kafka}}
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% --- Captions ---
+\captionsetup{
+    font={small,color=slateMid},
+    labelfont={bf,color=slateDark},
+    labelsep=endash,
+    skip=8pt
+}
+
+% --- Lists ---
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=3pt, topsep=3pt}
+
+% --- Header & Footer ---
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{slateBorder}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrulewidth}{0.4pt}
+\renewcommand{\footrule}{\hbox to\headwidth{\color{slateBorder}\leaders\hrule height \footrulewidth\hfill}}
+\fancyhead[L]{\footnotesize\color{slateMuted}\nouppercase{\rightmark}}
+\fancyhead[C]{\footnotesize\bfseries\color{slateDark}Lab : Introduction to Apache Kafka}
+\fancyhead[R]{\footnotesize\color{accentCyan}\bfseries ISEP $\cdot$ II 3502}
+\fancyfoot[L]{\footnotesize\color{slateMuted}Herv\'e RIVIERE — II 3502}
+\fancyfoot[R]{\footnotesize\color{slateMuted}Page \thepage\ / \pageref{LastPage}}
+
+% --- Section & Subsection Styling ---
+\newcommand{\secbadge}[1]{%
+    \tikz[baseline=(char.base)]{%
+        \node[fill=accentCyan, text=white, rounded corners=3pt,
+              inner xsep=6pt, inner ysep=3pt, font=\bfseries\normalsize] (char) {#1};%
+    }%
+}
+
+\titleformat{\section}
+    {\Large\bfseries\color{slateDark}}
+    {\secbadge{\thesection}}
+    {0.6em}
+    {}
+    [\vspace{3pt}{\color{slateBorder}\titlerule[0.6pt]}]
+\titlespacing*{\section}{0pt}{18pt}{8pt}
+
+\titleformat{\subsection}
+    {\large\bfseries\color{accentIndigo}}
+    {\thesubsection}
+    {0.6em}
+    {}
+\titlespacing*{\subsection}{0pt}{12pt}{5pt}
+
+% --- Inline Helpers ---
+\newtcbox{\kbd}{
+    on line,
+    arc=2.5pt,
+    colback=slatePill,
+    colframe=slateBorder,
+    boxrule=0.6pt,
+    boxsep=0pt,
+    left=3.5pt, right=3.5pt, top=1.5pt, bottom=1.5pt,
+    fontupper=\footnotesize\ttfamily\bfseries\color{slateDark}
+}
+
+\newtcbox{\pill}[1][accentCyan]{
+    on line,
+    arc=3pt,
+    colback=#1,
+    colframe=#1,
+    boxrule=0pt,
+    boxsep=0pt,
+    left=5pt, right=5pt, top=1.5pt, bottom=1.5pt,
+    fontupper=\scriptsize\bfseries\color{white}
+}
+
+\newtcbox{\gradepill}[2]{
+    on line,
+    arc=3pt,
+    colback=#1,
+    colframe=#1,
+    boxrule=0pt,
+    boxsep=0pt,
+    left=6pt, right=6pt, top=2pt, bottom=2pt,
+    fontupper=\footnotesize\bfseries\color{#2}
+}
+
+% --- Custom Callout Environments ---
+\newcounter{question}
+
+\newenvironment{question}{%
+    \begin{tcolorbox}[
+        enhanced,
+        breakable=false,
+        colback=indigoBg,
+        colframe=accentIndigo,
+        coltitle=white,
+        colbacktitle=accentIndigo,
+        fonttitle=\bfseries\small,
+        title={Question \arabic{question}},
+        attach boxed title to top left={yshift=-2.5mm, xshift=4mm},
+        boxed title style={arc=3pt, boxrule=0pt, left=6pt, right=6pt, top=2pt, bottom=2pt},
+        borderline west={3pt}{0pt}{accentIndigo},
+        boxrule=0.4pt,
+        arc=4pt,
+        top=10pt, bottom=7pt, left=10pt, right=10pt,
+        before skip=10pt, after skip=10pt
+    ]\stepcounter{question}%
+}{\end{tcolorbox}}
+
+\newenvironment{bonusquestion}{%
+    \begin{tcolorbox}[
+        enhanced,
+        breakable=false,
+        colback=bonusBg,
+        colframe=bonusPurple,
+        coltitle=white,
+        colbacktitle=bonusPurple,
+        fonttitle=\bfseries\small,
+        title={Question \arabic{question} \quad\textbullet\quad BONUS},
+        attach boxed title to top left={yshift=-2.5mm, xshift=4mm},
+        boxed title style={arc=3pt, boxrule=0pt, left=6pt, right=6pt, top=2pt, bottom=2pt},
+        borderline west={3pt}{0pt}{bonusPurple},
+        boxrule=0.4pt,
+        arc=4pt,
+        top=10pt, bottom=7pt, left=10pt, right=10pt,
+        before skip=10pt, after skip=10pt
+    ]\stepcounter{question}%
+}{\end{tcolorbox}}
+
+\newenvironment{warning}{%
+    \begin{tcolorbox}[
+        enhanced,
+        breakable=false,
+        colback=warnBg,
+        colframe=warnAmber!40,
+        borderline west={3.5pt}{0pt}{warnAmber},
+        boxrule=0.4pt,
+        arc=4pt,
+        top=7pt, bottom=7pt, left=10pt, right=10pt,
+        before skip=8pt, after skip=8pt
+    ]{\bfseries\color{warnText}Warning : }\ignorespaces
+}{\end{tcolorbox}}
+
+\newenvironment{info}{%
+    \begin{tcolorbox}[
+        enhanced,
+        breakable=false,
+        colback=tipBg,
+        colframe=tipTeal!40,
+        borderline west={3.5pt}{0pt}{tipTeal},
+        boxrule=0.4pt,
+        arc=4pt,
+        top=7pt, bottom=7pt, left=10pt, right=10pt,
+        before skip=8pt, after skip=8pt
+    ]{\bfseries\color{tipText}Tip : }\itshape\ignorespaces
+}{\end{tcolorbox}}
+
+\newenvironment{code}{%
+    \begin{tcolorbox}[
+        enhanced,
+        breakable=false,
+        colback=slateBg,
+        colframe=slateBorder,
+        borderline west={3pt}{0pt}{slateMid},
+        boxrule=0.5pt,
+        arc=3.5pt,
+        top=4pt, bottom=4pt, left=9pt, right=8pt,
+        before skip=7pt, after skip=7pt,
+        fontupper=\small
+    ]%
+}{\end{tcolorbox}}
+
+\newcommand{\screenshot}[3]{%
+    \begin{figure}[H]
+    \centering
+    \begin{tcolorbox}[
+        enhanced,
+        hbox,
+        colback=white,
+        colframe=slateBorder,
+        boxrule=0.6pt,
+        arc=4pt,
+        top=3pt, bottom=3pt, left=3pt, right=3pt,
+        drop fuzzy shadow=slateDark!12
+    ]
+    \includegraphics[width=#1]{#2}
+    \end{tcolorbox}
+    \caption{#3}
+    \end{figure}
+}
 
 \begin{document}
-\title{II 3502 - Lab : Introduction to Apache Kafka}
-\author{Hervé RIVIERE - rivere.herve.isep@gmail.com}
-\date{January 2027}
-\maketitle
 
+% --- Hero Title Banner ---
+\thispagestyle{empty}
+\begin{tcolorbox}[
+    enhanced,
+    colback=slateDark,
+    colframe=slateDark,
+    arc=6pt,
+    top=16pt, bottom=16pt, left=18pt, right=18pt,
+    borderline south={3.5pt}{0pt}{accentCyan},
+    before skip=0pt, after skip=14pt
+]
+    {\pill[accentCyan]{ISEP \ $\cdot$ \ II 3502} \hspace{4pt} \pill[slateMid]{HANDS-ON LAB}}\\[10pt]
+    {\LARGE\bfseries\color{white} Introduction to Apache Kafka}\\[5pt]
+    {\normalsize\color{slateBorder} KRaft Metadata Quorum, Fault Tolerance, Partitioning \& Consumer Groups}\\[12pt]
+    {\color{slateMid}\rule{\linewidth}{0.4pt}}\\[8pt]
+    {\small\color{slateBorder}
+        \textbf{\color{white}Instructor :} Herv\'e RIVIERE (\href{mailto:rivere.herve.isep@gmail.com}{\color{accentCyan!50!white}rivere.herve.isep@gmail.com})
+        \hfill
+        \textbf{\color{white}Date :} January 2027
+    }
+\end{tcolorbox}
 
+% --- Section 1 ---
 \section{Lab report : grade, format and due date}
 
-You need to submit a lab report with your answers before \underline{the due date announced on Moodle}.
+You need to submit a lab report with your answers before \textbf{the due date announced on Moodle}.
 
-\vspace{5mm}
-This lab report :
+\begin{tcolorbox}[
+    enhanced,
+    colback=slateBg,
+    colframe=slateBorder,
+    boxrule=0.5pt,
+    arc=4pt,
+    top=8pt, bottom=8pt, left=10pt, right=10pt,
+    before skip=6pt, after skip=10pt
+]
+\textbf{\color{slateDark}Submission checklist}
 \begin{enumerate}
-\item Should be uploaded in Moodle / II 3502 course / Kafka lab report box
-\item Should follow the template (md file) \url{https://raw.githubusercontent.com/HerveRiviere/isep-kafka-lab/master/lab_report_template.md}
-\item Will be graded with letter notation : A+ : fully completed with good answers and bonus part / A : fully completed without the bonus part / B - C : partially completed or some incorrect answers / D : not received.
-\item Will provide you \underline{up to 1 point to the final module grade}
-\end{enumerate}
-\vspace{5mm}
-Don't hesitate to reach the teacher for any help or question about this lab.
-\begin{enumerate}
-    \item by Microsoft Teams chat : during the lab and up to the report due date
-    \item by email (rivere.herve.isep@gmail.com)
+    \item Upload your report in \textbf{Moodle / II 3502 course / Kafka lab report box}.
+    \item Follow the Markdown template : \url{https://raw.githubusercontent.com/HerveRiviere/isep-kafka-lab/master/lab_report_template.md}
+    \item This lab report provides \textbf{up to 1 point to the final module grade}.
 \end{enumerate}
 
-\vspace{5mm}
+\vspace{4pt}
+\textbf{\color{slateDark}Grading scale}\\[4pt]
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\linewidth}{@{}l X@{}}
+    \gradepill{gradeGreenBg}{gradeGreen}{A+} & Fully completed with good answers \textbf{and} bonus part \\
+    \gradepill{gradeBlueBg}{gradeBlue}{A} & Fully completed without the bonus part \\
+    \gradepill{gradeAmberBg}{gradeAmber}{B -- C} & Partially completed or some incorrect answers \\
+    \gradepill{gradeRedBg}{gradeRed}{D} & Not received \\
+\end{tabularx}
+\end{tcolorbox}
 
-Answers to all questions will be posted on Moodle one week after the lab.
+\begin{tcolorbox}[
+    enhanced,
+    colback=white,
+    colframe=slateBorder,
+    borderline west={3pt}{0pt}{accentCyan},
+    boxrule=0.5pt,
+    arc=4pt,
+    top=7pt, bottom=7pt, left=10pt, right=10pt,
+    before skip=4pt, after skip=8pt
+]
+\textbf{\color{slateDark}Need help ?} Don't hesitate to reach the teacher for any help or question about this lab :
+\begin{itemize}
+    \item \textbf{Microsoft Teams chat :} during the lab and up to the report due date
+    \item \textbf{Email :} \href{mailto:rivere.herve.isep@gmail.com}{rivere.herve.isep@gmail.com}
+\end{itemize}
+\vspace{2pt}
+{\small\color{slateMuted}Answers to all questions will be posted on Moodle one week after the lab.}
+\end{tcolorbox}
 
+% --- Section 2 ---
 \newpage
 \section{Kafka use cases}
-\begin{question}
-  Indicate if Apache Kafka can fit \underline{or not} with the following use cases :
-\begin{enumerate}
-\item Server log aggregation (being able to collect and read logs or events from multiple servers and / or applications)
-\item Transfer of files (from a couple of kB to GB) between servers and / or applications
-\item Event bus allowing distinct applications to share and consume events (example : a web server is producing login events and we want the anti-fraud application and the CRM to react to these events)
-\item Event store allowing to store (and if needed, reread in the same order) events produced by an application
-\item Database (like MySQL or PostgreSQL)
-\item Messaging system (like WhatsApp or Hangouts)
-\item Make a data pipeline / streaming ETL (for instance transfer specific records from a database to Elasticsearch and to a file on an FTP server)
-\end{enumerate}
 
+\begin{question}
+Indicate if Apache Kafka can fit \textbf{or not} with the following use cases :
+\begin{enumerate}
+    \item Server log aggregation (being able to collect and read logs or events from multiple servers and / or applications)
+    \item Transfer of files (from a couple of kB to GB) between servers and / or applications
+    \item Event bus allowing distinct applications to share and consume events (example : a web server is producing login events and we want the anti-fraud application and the CRM to react to these events)
+    \item Event store allowing to store (and if needed, reread in the same order) events produced by an application
+    \item Database (like MySQL or PostgreSQL)
+    \item Messaging system (like WhatsApp or Hangouts)
+    \item Make a data pipeline / streaming ETL (for instance transfer specific records from a database to Elasticsearch and to a file on an FTP server)
+\end{enumerate}
 \end{question}
+
 \begin{question}
 What is a Kafka topic ?
 \end{question}
@@ -103,23 +362,21 @@ True or false ? \\
 An event inside Kafka can be modified.
 \end{question}
 
+% --- Section 3 ---
 \section{The lab environment : a fully configured remote desktop}
+
 A Linux desktop accessible with \textbf{Amazon DCV} was configured for each student. Only a web browser like Chrome, Edge or Firefox is needed (you can also optionally use the native Amazon DCV client).
 
 Connect to \texttt{https://<YOUR\_INSTANCE\_IP>:8443}. If not yet given, ask the instructor for your IP, username and password.
 
 \begin{warning}
-When opening the session, your browser will display a security warning (\textit{``Your connection is not private''} / \texttt{NET::ERR\_CERT\_AUTHORITY\_INVALID}). You need to accept the \textbf{self-signed SSL certificate} to continue : click \textbf{Advanced} (\textit{Paramètres avancés}), then \textbf{Proceed to \texttt{<YOUR\_INSTANCE\_IP>} (unsafe)} (\textit{Continuer vers le site ... (dangereux)}).
+When opening the session, your browser will display a security warning (\textit{``Your connection is not private''} / \texttt{NET::ERR\_CERT\_AUTHORITY\_INVALID}). You need to accept the \textbf{self-signed SSL certificate} to continue : click \textbf{Advanced} (\textit{Param\`etres avanc\'es}), then \textbf{Proceed to \texttt{<YOUR\_INSTANCE\_IP>} (unsafe)} (\textit{Continuer vers le site ... (dangereux)}).
 
 \vspace{2mm}
 This warning appears because the lab desktop is reached through a raw IP address and not a domain name : a certificate signed by a public certificate authority cannot be issued for it, so a self-signed certificate is used instead. The connection is still encrypted and \textbf{there is no particular danger} in accepting it for this lab.
 \end{warning}
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=10cm]{selfSignedCert.png}
-\caption{Accepting the self-signed certificate (Google Chrome) : click \textbf{Advanced}, then \textbf{Proceed to \texttt{<YOUR\_INSTANCE\_IP>} (unsafe)}}
-\end{figure}
+\screenshot{9.5cm}{selfSignedCert.png}{Accepting the self-signed certificate (Google Chrome) : click \textbf{Advanced}, then \textbf{Proceed to \texttt{<YOUR\_INSTANCE\_IP>} (unsafe)}}
 
 \begin{warning}
 \textbf{Shared clipboard (copy / paste between your computer and the remote desktop)} :\\
@@ -131,61 +388,110 @@ With \textbf{Google Chrome} or \textbf{Microsoft Edge}, the clipboard can be sha
 With Firefox or Safari, automatic clipboard sharing is not supported : use the \textbf{Clipboard} menu of the DCV toolbar (top of the screen) to transfer text manually.
 
 \vspace{2mm}
-\textbf{For Mac users} : copy on your Mac with the usual \texttt{CMD + C}, but \underline{inside the remote desktop} (Linux) use ``Windows-like'' shortcuts : \texttt{CTRL + C} / \texttt{CTRL + V} (and \texttt{CTRL + SHIFT + V} in a terminal), not \texttt{CMD + C} / \texttt{CMD + V}.
+\textbf{For Mac users} : copy on your Mac with the usual \kbd{CMD + C}, but \textbf{inside the remote desktop} (Linux) use ``Windows-like'' shortcuts : \kbd{CTRL + C} / \kbd{CTRL + V} (and \kbd{CTRL + SHIFT + V} in a terminal), not \kbd{CMD + C} / \kbd{CMD + V}.
 \end{warning}
 
 \begin{warning}
-For pasting shell commands inside a Linux terminal, use \texttt{CTRL + SHIFT + V}.
+For pasting shell commands inside a Linux terminal, use \kbd{CTRL + SHIFT + V}.
 \end{warning}
 
 \subsection{The lab environment}
 
 The lab environment simulates a multi-server Apache Kafka 4.x infrastructure on Ubuntu 24.04 LTS. It contains :
 \begin{itemize}
-\item A dedicated \textbf{KRaft controller} (\texttt{kafka-controller}, port \texttt{9099}, \texttt{node.id=100})
-\item Three running \textbf{Kafka brokers} (\texttt{kafka-1}, \texttt{kafka-2}, \texttt{kafka-3} on ports \texttt{9092}, \texttt{9093} and \texttt{9094})
-\item Basic monitoring of the Kafka servers using \textbf{Prometheus} (port \texttt{9090})
-\item A lightweight Java IDE (\textbf{Visual Studio Code}) with precompiled Java classes ready to interact with the Kafka cluster
-\item \textbf{Google Chrome} preinstalled as the default web browser
+    \item A dedicated \textbf{KRaft controller} (\texttt{kafka-controller}, port \texttt{9099}, \texttt{node.id=100})
+    \item Three running \textbf{Kafka brokers} (\texttt{kafka-1}, \texttt{kafka-2}, \texttt{kafka-3} on ports \texttt{9092}, \texttt{9093} and \texttt{9094})
+    \item Basic monitoring of the Kafka servers using \textbf{Prometheus} (port \texttt{9090})
+    \item A lightweight Java IDE (\textbf{Visual Studio Code}) with precompiled Java classes ready to interact with the Kafka cluster
+    \item \textbf{Google Chrome} preinstalled as the default web browser
 \end{itemize}
 
 The machine is connected to the internet and your user has passwordless \texttt{sudo} permissions.
+
+% --- Architecture Diagram ---
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=0.55cm and 0.65cm,
+    box/.style={rectangle, draw=slateBorder, rounded corners=4pt, fill=white,
+                minimum height=0.85cm, align=center, font=\footnotesize, inner sep=5pt},
+    broker/.style={box, draw=accentCyan, fill=indigoBg, text=slateDark, minimum width=2.3cm},
+    ctrl/.style={box, draw=bonusPurple, fill=bonusBg, text=slateDark, minimum width=3.1cm},
+    tool/.style={box, draw=tipTeal, fill=tipBg, text=slateDark, minimum width=2.5cm},
+    client/.style={box, draw=slateDark, fill=slateDark, text=white, minimum width=2.6cm},
+    arrow/.style={-{Stealth[length=2.2mm]}, thick, color=slateMid},
+    darrow/.style={{Stealth[length=2mm]}-{Stealth[length=2mm]}, thick, dashed, color=bonusPurple!80}
+]
+    % Student Browser
+    \node[client] (browser) {\textbf{Your Browser}\\{\scriptsize Chrome / Edge}};
+
+    % VM Components
+    \node[tool, right=1.55cm of browser, yshift=0.95cm] (vscode) {\textbf{VS Code (Java)}\\{\scriptsize Producers / Consumers}};
+    \node[tool, below=0.55cm of vscode] (prom) {\textbf{Prometheus}\\{\scriptsize \texttt{localhost:9090}}};
+
+    \node[broker, right=1.15cm of vscode, yshift=0.3cm] (b1) {\textbf{kafka-1}\\{\scriptsize \texttt{:9092} (id=1)}};
+    \node[broker, below=0.3cm of b1] (b2) {\textbf{kafka-2}\\{\scriptsize \texttt{:9093} (id=2)}};
+    \node[broker, below=0.3cm of b2] (b3) {\textbf{kafka-3}\\{\scriptsize \texttt{:9094} (id=3)}};
+
+    \node[ctrl, right=0.95cm of b2] (ctrl) {\textbf{KRaft Controller}\\{\scriptsize \texttt{kafka-controller :9099}}\\{\scriptsize \texttt{node.id=100}}};
+
+    % VM Container
+    \begin{scope}[on background layer]
+        \node[draw=slateMid, dashed, rounded corners=6pt, fill=slateBg,
+              inner xsep=10pt, inner ysep=10pt, fit=(vscode)(prom)(b1)(b2)(b3)(ctrl),
+              label={[anchor=south west, font=\footnotesize\bfseries\color{slateMid}, xshift=2pt, yshift=2pt]north west:Ubuntu 24.04 LTS — Remote Desktop (Amazon DCV \texttt{:8443})}] (vm) {};
+    \end{scope}
+
+    % Arrows
+    \draw[arrow] (browser.east) -- node[above, font=\scriptsize\color{slateMuted}, yshift=1pt]{HTTPS} (vm.west);
+    \draw[arrow] (vscode.east) -- (b1.west);
+    \draw[arrow] (vscode.east) -- (b2.west);
+    \draw[arrow, color=tipTeal] (prom.east) -- node[below, font=\scriptsize\color{tipText}]{scrapes} (b3.west);
+    \draw[darrow] (b1.east) -- (ctrl.west);
+    \draw[darrow] (b2.east) -- (ctrl.west);
+    \draw[darrow] (b3.east) -- (ctrl.west);
+\end{tikzpicture}
+\caption{Lab environment architecture running inside each student's remote desktop}
+\end{figure}
 
 \begin{warning}
 Running a single KRaft controller and multiple Kafka brokers on the same server is only valid for development / experimental use cases. In a production environment, each component runs on separate hosts and the KRaft controller quorum is deployed on at least three dedicated servers for fault tolerance.
 \end{warning}
 
 \subsection{Source code}
-All the Java code used in this lab and all the Ansible code to set up the environment are available on GitHub : \href{https://github.com/HerveRiviere/isep-kafka-lab}{https://github.com/HerveRiviere/isep-kafka-lab}
+All the Java code used in this lab and all the Ansible code to set up the environment are available on GitHub : \url{https://github.com/HerveRiviere/isep-kafka-lab}
 
+% --- Section 4 ---
 \section{Why KRaft (Cluster Metadata \& Controller) ?}
+
 \subsection[Initial checks]{Initial checks before starting to play...}
 In a terminal, execute the following commands to check that all services are running. Each command should show \texttt{active (running)}.
 
 \begin{warning}
-For pasting shell commands inside a terminal you can use \texttt{CTRL + SHIFT + V}.
+For pasting shell commands inside a terminal you can use \kbd{CTRL + SHIFT + V}.
 \end{warning}
 
 \begin{code}
-    \begin{verbatim}
+\begin{verbatim}
 sudo systemctl status kafka-controller # CTRL + SHIFT + V to paste in terminal
 sudo systemctl status kafka-1
 sudo systemctl status kafka-2
 sudo systemctl status kafka-3
-sudo systemctl status prometheus\end{verbatim}
+sudo systemctl status prometheus
+\end{verbatim}
 \end{code}
 
 \begin{info}
-The \texttt{systemctl status} command displays its output in a pager and does not return to the prompt by itself : press \texttt{q} (or \texttt{CTRL + C}) to quit it before typing the next command.
+The \texttt{systemctl status} command displays its output in a pager and does not return to the prompt by itself : press \kbd{q} (or \kbd{CTRL + C}) to quit it before typing the next command.
 \end{info}
 
 If one service is indicated as dead or inactive, you can restart it with the following command. If it does not fix the issue, please call the instructor.
 
 \begin{code}
-    \begin{verbatim}
+\begin{verbatim}
 sudo systemctl start <service>
 # example : sudo systemctl start kafka-3
-    \end{verbatim}
+\end{verbatim}
 \end{code}
 
 \subsection[KRaft consensus \& metadata]{KRaft, Kafka's built-in consensus and metadata layer}
@@ -193,9 +499,9 @@ Historically, Apache Kafka relied on an external component called \textbf{Apache
 
 The KRaft controller allows Kafka brokers to :
 \begin{itemize}
-\item Discover each other : know which brokers are part of the cluster and currently alive (\texttt{unfenced})
-\item Share cluster metadata : topic list, partitions, configurations, users and permissions (stored in the internal \texttt{\_\_cluster\_metadata} log)
-\item Coordinate leadership and consensus : assign partition leaders/followers and handle failover when a broker goes down
+    \item \textbf{Discover each other :} know which brokers are part of the cluster and currently alive (\texttt{unfenced})
+    \item \textbf{Share cluster metadata :} topic list, partitions, configurations, users and permissions (stored in the internal \texttt{\_\_cluster\_metadata} log)
+    \item \textbf{Coordinate leadership and consensus :} assign partition leaders/followers and handle failover when a broker goes down
 \end{itemize}
 
 \begin{warning}
@@ -207,7 +513,7 @@ The KRaft controller only stores Kafka cluster metadata. Kafka event data (your 
 You can inspect the KRaft quorum (controller \texttt{node.id=100} on port \texttt{9099}) and the active brokers using Kafka's built-in CLI tools in a terminal :
 
 \begin{code}
-    \begin{verbatim}
+\begin{verbatim}
 # The "\" character allows splitting a command across multiple lines.
 # You don't need to add it if you type the command on a single line.
 #
@@ -222,15 +528,15 @@ You can inspect the KRaft quorum (controller \texttt{node.id=100} on port \textt
 # List all brokers registered in the cluster and their state (unfenced / fenced)
 /opt/kafka/bin/kafka-cluster.sh list-endpoints \
   --bootstrap-server localhost:9092,localhost:9093,localhost:9094
-    \end{verbatim}
+\end{verbatim}
 \end{code}
 
 Now stop one of the Kafka brokers (for example \texttt{kafka-1}) to see how the KRaft controller reacts :
 
 \begin{code}
-    \begin{verbatim}
+\begin{verbatim}
 sudo systemctl stop kafka-1
-    \end{verbatim}
+\end{verbatim}
 \end{code}
 
 Re-execute \texttt{kafka-cluster.sh list-endpoints} (and \texttt{kafka-metadata-quorum.sh ... describe --status}) to check the status of broker \texttt{1} and the remaining alive brokers.
@@ -238,45 +544,42 @@ Re-execute \texttt{kafka-cluster.sh list-endpoints} (and \texttt{kafka-metadata-
 You can then restart the stopped broker and check that it becomes \texttt{unfenced} again :
 
 \begin{code}
-    \begin{verbatim}
+\begin{verbatim}
 sudo systemctl start kafka-1
-    \end{verbatim}
+\end{verbatim}
 \end{code}
 
 \begin{question}
-  What does \texttt{unfenced} mean for a Kafka broker ? In which cases can a broker be reported as \texttt{fenced} ?
+What does \texttt{unfenced} mean for a Kafka broker ? In which cases can a broker be reported as \texttt{fenced} ?
 \end{question}
 
 \begin{question}
-  Can a Kafka cluster still work properly if the KRaft controller quorum is unavailable ?
+Can a Kafka cluster still work properly if the KRaft controller quorum is unavailable ?
 \end{question}
 
-
+% --- Section 5 ---
+\newpage
 \section{Produce and consume some events through Kafka}
+
 \subsection{Create a topic}
 The first step is to create a topic that we can then use in our Kafka producer (similar to a table in a database). At this point we will create the simplest Kafka topic possible : 1 partition and 1 replica (more about these parameters later).
 
 \begin{code}
-    \begin{verbatim}
+\begin{verbatim}
 /opt/kafka/bin/kafka-topics.sh --create --topic my-topic-rf1-p1 \
   --replication-factor 1 --partitions 1 \
   --bootstrap-server localhost:9092,localhost:9093,localhost:9094
-    \end{verbatim}
+\end{verbatim}
 \end{code}
+
 \subsection{Produce messages}
 Double-click the \textbf{ISEP Kafka Lab (VS Code)} icon on your Desktop : Visual Studio Code will open the \texttt{lab/isep-kafka} project directly on \texttt{edu.isep.ii3502.kafka.BasicProducer}. The other Java classes of the lab can be opened from the \textbf{Explorer} panel (left sidebar), under \texttt{src/main/java/edu/isep/ii3502/kafka}.
 
-\vspace{2mm}
 Wait until the status bar (bottom of the window) displays \textbf{Java: Ready}, then run the class opened in the editor by clicking the \textbf{Run Java} button ($\triangleright$) in the top-right corner of the editor (red box in the screenshot below). You can also click \textbf{Run} right above \texttt{public static void main}.
 
-\vspace{2mm}
 The program output is displayed in the terminal panel at the bottom of the window. To stop a running class, click the red \textbf{Stop} button ($\blacksquare$) in the floating toolbar at the top of the window.
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=14cm]{vscode.png}
-\caption{Running a Java class in VS Code : click the \textbf{Run Java} button ($\triangleright$, top-right corner of the editor) or \textbf{Run} above \texttt{main}}
-\end{figure}
+\screenshot{14.5cm}{vscode.png}{Running a Java class in VS Code : click the \textbf{Run Java} button ($\triangleright$, top-right corner of the editor) or \textbf{Run} above \texttt{main}}
 
 \begin{info}
 To run a second instance of the same class (needed later in the lab), click \textbf{Run Java} again while the first instance is running : if VS Code asks whether to start another instance, confirm it.
@@ -284,114 +587,109 @@ To run a second instance of the same class (needed later in the lab), click \tex
 
 By opening Prometheus (\texttt{http://localhost:9090} in Google Chrome), type the following query in the expression field :
 \begin{code}
-  \begin{verbatim}
+\begin{verbatim}
 kafka_server_topic_messagesinpersec{topic="my-topic-rf1-p1"}
-  \end{verbatim}
+\end{verbatim}
 \end{code}
 
 You should be able to observe the number of messages per second in your topic (click on \textbf{Graph} to see the metric history) and read the \texttt{broker\_id} receiving the load (\textbf{if needed, scroll down the page to see the graph legend}).
 
 \begin{question}
-  Based on the Prometheus metric, which \texttt{broker\_id} is receiving the load ?
+Based on the Prometheus metric, which \texttt{broker\_id} is receiving the load ?
 \end{question}
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=10cm]{prometheus.png}
-\caption{Number of messages per second in Prometheus}
-\end{figure}
+\screenshot{10.5cm}{prometheus.png}{Number of messages per second in Prometheus}
 
 \subsection{Consume messages}
-With the Java class \texttt{edu.isep.ii3502.kafka.BasicProducer} still running, run now the class \texttt{edu.isep.ii3502.kafka.BasicConsumer}.
+Keep \texttt{edu.isep.ii3502.kafka.BasicProducer} running and launch \texttt{edu.isep.ii3502.kafka.BasicConsumer}.
 
 Follow the instructions in the code comments to consume from the beginning, from the tail, or from a specific offset.
 
 \begin{question}
- What is a Kafka offset ?
+What is a Kafka offset ?
 \end{question}
 
+% --- Section 6 ---
 \section{Experiment failure}
+
 \subsection[Failure (non-replicated)]{Failure with a non-replicated topic}
 
 Keep the producer and consumer applications running. Go back to Prometheus and check with the metric label which Kafka broker is handling the load.
 
 Stop the corresponding service :
 \begin{code}
-    \begin{verbatim}
+\begin{verbatim}
 sudo systemctl stop kafka-2 # if broker_id 2 was handling the load
-    \end{verbatim}
+\end{verbatim}
 \end{code}
 
 Check the messages per second in Prometheus and your Java application logs.
 
 \begin{question}
- What is happening ? Is your application fault tolerant ? How can you solve the issue ?
+What is happening ? Is your application fault tolerant ? How can you solve the issue ?
 \end{question}
 
 Restart the stopped broker :
 \begin{code}
-    \begin{verbatim}
+\begin{verbatim}
 sudo systemctl start kafka-2 # if broker_id 2 was handling the load
-    \end{verbatim}
+\end{verbatim}
 \end{code}
 
-Now stop both Java applications (producer and consumer) in VS Code : click \underline{twice} on the red \textbf{Stop} button ($\blacksquare$) of the floating toolbar at the top of the window. Each click stops the application currently selected in the drop-down list next to the button (here \texttt{BasicConsumer} first, then \texttt{BasicProducer}).
+Now stop both Java applications (producer and consumer) in VS Code : click \textbf{twice} on the red \textbf{Stop} button ($\blacksquare$) of the floating toolbar at the top of the window. Each click stops the application currently selected in the drop-down list next to the button (here \texttt{BasicConsumer} first, then \texttt{BasicProducer}).
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=14cm]{vscodeStop.png}
-\caption{Stopping the running Java applications : click twice on the \textbf{Stop} button (once for the consumer, once for the producer)}
-\end{figure}
+\screenshot{14.5cm}{vscodeStop.png}{Stopping the running Java applications : click twice on the \textbf{Stop} button (once for the consumer, once for the producer)}
 
 \subsection{Create a replicated topic}
 Execute the following command to create a topic with a replication factor of two :
 
 \begin{code}
-    \begin{verbatim}
+\begin{verbatim}
 /opt/kafka/bin/kafka-topics.sh --create --topic my-topic-rf2-p1 \
   --replication-factor 2 --partitions 1 \
   --bootstrap-server localhost:9092,localhost:9093,localhost:9094
-    \end{verbatim}
+\end{verbatim}
 \end{code}
 
 Check the status of your new topic with the following command :
 \begin{code}
-    \begin{verbatim}
+\begin{verbatim}
 /opt/kafka/bin/kafka-topics.sh --describe --topic my-topic-rf2-p1 \
   --bootstrap-server localhost:9092,localhost:9093,localhost:9094
-    \end{verbatim}
+\end{verbatim}
 \end{code}
 
 Take note of the leader ID indicated.
 
-\vspace{3mm}
 Modify the Java code of the producer and consumer (\texttt{TOPIC} variable) to change the topic name to \texttt{my-topic-rf2-p1}, save the files, and run both applications again (\textbf{Run Java} button).
-\vspace{3mm}
 
 Perform the same operation as in the previous section and stop the broker handling the load (update the topic name to \texttt{my-topic-rf2-p1} in Prometheus to identify the active \texttt{broker\_id}). What is happening ? Is the application now fault-tolerant ?
-\vspace{3mm}
 
 Recheck the status of your topic with the same command as before :
 \begin{code}
-    \begin{verbatim}
+\begin{verbatim}
 /opt/kafka/bin/kafka-topics.sh --describe --topic my-topic-rf2-p1 \
   --bootstrap-server localhost:9092,localhost:9093,localhost:9094
-    \end{verbatim}
+\end{verbatim}
 \end{code}
 
 What is the leader ID now ? (Remember to restart the stopped broker afterwards with \texttt{sudo systemctl start kafka-<id>}.)
 
 \begin{question}
- Is the Kafka replication model a master-follower (leader-follower) or a master-master model ?
+Is the Kafka replication model a master-follower (leader-follower) or a master-master model ?
 \end{question}
+
 \begin{question}
- Is this configuration scalable ? Why ?
+Is this configuration scalable ? Why ?
 \end{question}
+
 Stop all your running Java classes.
 
+% --- Section 7 ---
 \section{Scaling - broker side}
 
 As you saw using Prometheus, in our current configuration a single Kafka broker is taking the full load while the others are just standby replicas (which creates a bottleneck when the load exceeds the capacity of one server). We will create a multi-partition topic to solve this issue.
+
 \subsection{Create the topic}
 
 \begin{code}
@@ -405,10 +703,10 @@ As you saw using Prometheus, in our current configuration a single Kafka broker 
 You can describe the topic :
 
 \begin{code}
-    \begin{verbatim}
+\begin{verbatim}
 /opt/kafka/bin/kafka-topics.sh --describe --topic my-topic-rf2-p4 \
   --bootstrap-server localhost:9092,localhost:9093,localhost:9094
-    \end{verbatim}
+\end{verbatim}
 \end{code}
 
 Check that partition leaders (and replicas) are well balanced across the three brokers.
@@ -420,7 +718,7 @@ Check the application logs, especially the partition and the offset of each reco
 You can also check the number of messages per second using Prometheus.
 
 \begin{question}
- How is the producer choosing the partition of a record ?
+How is the producer choosing the partition of a record ?
 \end{question}
 
 \begin{question}
@@ -434,25 +732,23 @@ Modify the \texttt{TOPIC} variable in \texttt{edu.isep.ii3502.kafka.BasicConsume
 
 You can see your consumer receiving records from all partitions.
 
-\vspace{3mm}
 Try launching a second consumer : you can see that both consumers receive the same records (so each record is processed twice).
 
 \begin{question}
 Is \texttt{edu.isep.ii3502.kafka.BasicConsumer} a scalable and fault-tolerant application ?
 \end{question}
 
-
-\section{Scaling - consumer side (BONUS PART)}
+% --- Section 8 (Bonus) ---
+\newpage
+\section[Scaling - consumer side (BONUS)]{Scaling - consumer side \hspace{4pt}\pill[bonusPurple]{BONUS PART}}
 
 In order to balance the load across consumer applications, we will use Kafka's consumer group feature.
 
-\vspace{3mm}
 Stop all Java applications except one producer sending to \texttt{my-topic-rf2-p4}.
-\vspace{3mm}
 
 Open \texttt{edu.isep.ii3502.kafka.consumergroup.ConsumerWithinAConsumerGroup}.
 
-Check \texttt{ConsumerConfig.GROUP\_ID\_CONFIG} and compare its value with the value that was set in \texttt{edu.isep.ii3502.kafka.BasicConsumer}.
+Check \texttt{ConsumerConfig.GROUP\_ID\_CONFIG} and compare it with \texttt{edu.isep.ii3502.kafka.BasicConsumer}.
 
 The \texttt{ConsumerWithinAConsumerGroup} class logs the partitions assigned to the consumer.
 
@@ -464,15 +760,13 @@ Start now a third and fourth instance of \texttt{ConsumerWithinAConsumerGroup}. 
 
 Go back to only one instance of \texttt{ConsumerWithinAConsumerGroup}. Observe the partitions assigned.
 
-\begin{question}
-(BONUS)
+\begin{bonusquestion}
 Explain why \texttt{edu.isep.ii3502.kafka.consumergroup.ConsumerWithinAConsumerGroup} is a scalable and fault-tolerant application.
-\end{question}
+\end{bonusquestion}
 
-\begin{question}
-(BONUS)
+\begin{bonusquestion}
 What happens if you launch 5 instances of \texttt{ConsumerWithinAConsumerGroup} ? Are all instances receiving records ? Why ?
-\end{question}
+\end{bonusquestion}
 
 Now stop the last consumer and take note of the last tuple (offset, partition) read by this consumer.
 
@@ -480,15 +774,15 @@ Keep one producer application running and wait a little bit (30 seconds). Take n
 
 Start one consumer application again. Take note of the first (offset, partition) read by this consumer. Verify that no message was lost in your consuming application.
 
-\begin{question}
-(BONUS)
-How do you think Kafka is storing consumer offsets ?
-Is the consumer application at-least-once, at-most-once or exactly-once ?
+\begin{bonusquestion}
+How do you think Kafka is storing consumer offsets ?\\
+Is the consumer application at-least-once, at-most-once or exactly-once ?\\
 How can you make your consumer application exactly-once ?
-\end{question}
+\end{bonusquestion}
 
+% --- Section 9 ---
+\section[Count records per sensor id]{Count records per sensor id \hspace{4pt}\pill[bonusPurple]{BONUS}}
 
-\section{Count records per sensor id}
 \subsection{Complete code}
 Stop all running consumers.
 
@@ -496,20 +790,19 @@ We now want to count records by sensor ID.
 
 Open \texttt{edu.isep.ii3502.kafka.consumergroup.ConsumerCountBySensorId}. Complete the code to produce an output like :
 \begin{code}
-    \begin{verbatim}
+\begin{verbatim}
 sensor_id : 25   record_count : 25
 sensor_id : 27   record_count : 32
 sensor_id : 25   record_count : 26
 (...)
- \end{verbatim}
+\end{verbatim}
 \end{code}
 
 Now run multiple instances of your application : what is the issue ?
 
-\begin{question}
-(BONUS)
+\begin{bonusquestion}
 Explain how you can partition data to avoid having data inconsistency when you have multiple instances of your application.
-\end{question}
+\end{bonusquestion}
 
 \subsection{Add key to records}
 Modify \texttt{edu.isep.ii3502.kafka.BasicProducer} to use the sensor ID as the Kafka record key. You can make the following changes :
@@ -520,23 +813,22 @@ Modify \texttt{edu.isep.ii3502.kafka.BasicProducer} to use the sensor ID as the 
     \item In the \texttt{ProducerRecord} constructor, add the key argument : \texttt{new ProducerRecord<>(TOPIC, sensorID, record)}
 \end{itemize}
 
-Restart the producer and rerun multiple instances of \texttt{ConsumerCountBySensorId}. Do you still have data inconsistency ?
+Restart the producer and rerun multiple instances of \texttt{ConsumerCountBySensorId}. Do you still have data inconsistency~?
 
-\begin{question}
-(BONUS)
+\begin{bonusquestion}
 Explain the relationship between Kafka record key and Kafka partition.
-\end{question}
+\end{bonusquestion}
 
-\begin{question}
-(BONUS)
-Is your application with \texttt{my-topic-rf2-p4}, consumer group and key partitioning scalable and fault-tolerant ? Why ?
-\end{question}
+\begin{bonusquestion}
+Is your application with \texttt{my-topic-rf2-p4}, consumer group and key partitioning scalable and fault-tolerant~? Why~?
+\end{bonusquestion}
 
-\section{Data consistency inside Kafka}
-\begin{question}
-(BONUS)
+% --- Section 10 ---
+\section[Data consistency inside Kafka]{Data consistency inside Kafka \hspace{4pt}\pill[bonusPurple]{BONUS}}
+
+\begin{bonusquestion}
 For a topic with multiple partitions and a consumer reading all partitions, do you have a global order of records (are all records read in the exact same order they were sent) ? Why ? Which ordering guarantee do you have ?
-\end{question}
+\end{bonusquestion}
 
 Kafka producers allow different modes of acknowledgement (\texttt{acks} setting).
 
@@ -549,9 +841,8 @@ Kafka producers support three acknowledgement modes :
     \item \texttt{acks = all} : ``wait for leader and in-sync replica answers''. The Kafka producer waits for acknowledgements from the partition leader and its in-sync replicas. Retries can be configured in case of failure.
 \end{itemize}
 
-\begin{question}
-(BONUS)
+\begin{bonusquestion}
 For all \texttt{acks} settings (\texttt{0}, \texttt{1}, \texttt{all}), indicate if it provides at-least-once (can generate duplicates), at-most-once (can generate message loss) or exactly-once semantics.
-\end{question}
+\end{bonusquestion}
 
 \end{document}
