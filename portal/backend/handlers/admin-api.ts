@@ -7,7 +7,9 @@ import {
   listInstances,
   listStudents,
   markInstanceTerminated,
+  resetAllStudentQuotas,
   resetStudentLock,
+  resetStudentQuota,
   setInstancePublicIp,
   updatePortalConfig,
   upsertStudents,
@@ -143,6 +145,10 @@ async function handleUpdateConfig(
     isOpen?: boolean;
     sessionCode?: string | null;
     maxInstances?: number;
+    lifetimeMinutes?: number;
+    maxSessionsPerStudent?: number | null;
+    closesAt?: string | null;
+    idleShutdownMinutes?: number | null;
   }>(event);
 
   if (!body) {
@@ -160,6 +166,26 @@ async function handleUpdateConfig(
         typeof body.maxInstances === 'number' && Number.isFinite(body.maxInstances)
           ? body.maxInstances
           : undefined,
+      lifetimeMinutes:
+        typeof body.lifetimeMinutes === 'number' && Number.isFinite(body.lifetimeMinutes)
+          ? body.lifetimeMinutes
+          : undefined,
+      maxSessionsPerStudent:
+        body.maxSessionsPerStudent === null ||
+        (typeof body.maxSessionsPerStudent === 'number' &&
+          Number.isFinite(body.maxSessionsPerStudent))
+          ? body.maxSessionsPerStudent
+          : undefined,
+      closesAt:
+        body.closesAt === null || typeof body.closesAt === 'string'
+          ? body.closesAt
+          : undefined,
+      idleShutdownMinutes:
+        body.idleShutdownMinutes === null ||
+        (typeof body.idleShutdownMinutes === 'number' &&
+          Number.isFinite(body.idleShutdownMinutes))
+          ? body.idleShutdownMinutes
+          : undefined,
     },
     DEFAULT_MAX_INSTANCES,
   );
@@ -176,6 +202,8 @@ async function handleListStudents(): Promise<APIGatewayProxyStructuredResultV2> 
       fullName: s.fullName ?? null,
       failedAttempts: s.failedAttempts,
       lockedUntil: s.lockedUntil ?? null,
+      sessionsUsed: s.sessionsUsed,
+      lastSessionAt: s.lastSessionAt ?? null,
       updatedAt: s.updatedAt,
     })),
   });
@@ -246,6 +274,22 @@ async function handleUnlockStudent(
   return jsonResponse(200, { unlocked: true, email });
 }
 
+async function handleResetStudentQuota(
+  rawEmail: string,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const email = normalizeEmail(decodeURIComponent(rawEmail));
+  if (!isAllowedEmail(email)) {
+    return jsonResponse(400, { error: 'Invalid email address.' });
+  }
+  await resetStudentQuota(email);
+  return jsonResponse(200, { reset: true, email });
+}
+
+async function handleResetAllQuotas(): Promise<APIGatewayProxyStructuredResultV2> {
+  const resetCount = await resetAllStudentQuotas();
+  return jsonResponse(200, { resetCount });
+}
+
 export const handler = async (
   event: APIGatewayProxyEventV2WithJWTAuthorizer,
 ): Promise<APIGatewayProxyStructuredResultV2> => {
@@ -279,9 +323,16 @@ export const handler = async (
     if (method === 'POST' && path === '/api/admin/students/import') {
       return await handleImportStudents(event);
     }
+    if (method === 'POST' && path === '/api/admin/students/reset-all-quotas') {
+      return await handleResetAllQuotas();
+    }
     if (method === 'POST' && path.startsWith('/api/admin/students/') && path.endsWith('/unlock')) {
       const encodedEmail = path.slice('/api/admin/students/'.length, -'/unlock'.length);
       return await handleUnlockStudent(encodedEmail);
+    }
+    if (method === 'POST' && path.startsWith('/api/admin/students/') && path.endsWith('/reset-quota')) {
+      const encodedEmail = path.slice('/api/admin/students/'.length, -'/reset-quota'.length);
+      return await handleResetStudentQuota(encodedEmail);
     }
     if (method === 'DELETE' && path.startsWith('/api/admin/students/')) {
       const encodedEmail = path.slice('/api/admin/students/'.length);

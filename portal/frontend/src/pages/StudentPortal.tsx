@@ -20,12 +20,22 @@ import {
   studentLaunchInstance,
   studentLogin,
   studentStopInstance,
+  type CapacityInfo,
   type StudentInstance,
+  type StudentQuotaInfo,
 } from '../lib/api';
 import { formatParisTime, formatRemaining, statusBadgeClass, statusLabel } from '../lib/format';
 
 const STORAGE_STUDENT_TOKEN = 'isep_student_token';
 const STORAGE_STUDENT_EMAIL = 'isep_student_email';
+
+function formatDurationLabel(minutes: number): string {
+  if (minutes % 60 === 0) {
+    const h = minutes / 60;
+    return h === 1 ? '1 hour' : `${h} hours`;
+  }
+  return `${minutes} minutes`;
+}
 
 export function StudentPortal() {
   const [token, setToken] = useState<string | null>(() =>
@@ -36,8 +46,12 @@ export function StudentPortal() {
   );
 
   const [portalOpen, setPortalOpen] = useState<boolean>(true);
+  const [closesAt, setClosesAt] = useState<string | null>(null);
   const [requiresSessionCode, setRequiresSessionCode] = useState<boolean>(false);
-  const [lifetimeHours, setLifetimeHours] = useState<number>(6);
+  const [lifetimeMinutes, setLifetimeMinutes] = useState<number>(360);
+  const [idleShutdownMinutes, setIdleShutdownMinutes] = useState<number | null>(null);
+  const [quota, setQuota] = useState<StudentQuotaInfo | null>(null);
+  const [capacity, setCapacity] = useState<CapacityInfo | null>(null);
 
   const [emailInput, setEmailInput] = useState('');
   const [studentNumberInput, setStudentNumberInput] = useState('');
@@ -62,6 +76,7 @@ export function StudentPortal() {
     getPortalStatus()
       .then((s) => {
         setPortalOpen(s.isOpen);
+        setClosesAt(s.closesAt);
         setRequiresSessionCode(s.requiresSessionCode);
       })
       .catch(() => {
@@ -78,8 +93,12 @@ export function StudentPortal() {
         const res = await studentGetInstance(token);
         if (cancelled) return;
         setPortalOpen(res.portal.isOpen);
+        setClosesAt(res.portal.closesAt);
         setRequiresSessionCode(res.portal.requiresSessionCode);
-        setLifetimeHours(res.portal.lifetimeHours);
+        setLifetimeMinutes(res.portal.lifetimeMinutes);
+        setIdleShutdownMinutes(res.portal.idleShutdownMinutes);
+        setQuota(res.quota);
+        setCapacity(res.capacity);
         setInstance(res.instance);
       } catch (err) {
         if (cancelled) return;
@@ -104,6 +123,8 @@ export function StudentPortal() {
       try {
         const res = await studentGetInstance(token);
         setInstance(res.instance);
+        setQuota(res.quota);
+        setCapacity(res.capacity);
         if (res.instance?.status === 'RUNNING') {
           setInfoMsg(null);
         }
@@ -121,6 +142,8 @@ export function StudentPortal() {
     setToken(null);
     setStudentEmail('');
     setInstance(null);
+    setQuota(null);
+    setCapacity(null);
     setError(null);
     setInfoMsg(null);
   }
@@ -143,8 +166,12 @@ export function StudentPortal() {
       setToken(res.token);
       setStudentEmail(res.student.email);
       setPortalOpen(res.portal.isOpen);
+      setClosesAt(res.portal.closesAt);
       setRequiresSessionCode(res.portal.requiresSessionCode);
-      setLifetimeHours(res.portal.lifetimeHours);
+      setLifetimeMinutes(res.portal.lifetimeMinutes);
+      setIdleShutdownMinutes(res.portal.idleShutdownMinutes);
+      setQuota(res.quota);
+      setCapacity(res.capacity);
       setInstance(res.instance);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign-in failed.');
@@ -161,9 +188,18 @@ export function StudentPortal() {
     try {
       const res = await studentLaunchInstance(token);
       setInstance(res.instance);
-      setInfoMsg(null);
+      if (res.quota) setQuota(res.quota);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to start instance.');
+      // Refresh capacity/quota after an error
+      try {
+        const st = await studentGetInstance(token);
+        setQuota(st.quota);
+        setCapacity(st.capacity);
+        setPortalOpen(st.portal.isOpen);
+      } catch {
+        // ignore
+      }
     } finally {
       setLoading(false);
     }
@@ -172,7 +208,7 @@ export function StudentPortal() {
   async function handleStop() {
     if (!token) return;
     const confirmed = window.confirm(
-      'Are you sure you want to terminate your instance? Any unsaved work will be permanently lost.',
+      'Are you sure you want to terminate your instance? Make sure you saved your lab report locally — any unsaved work will be permanently lost.',
     );
     if (!confirmed) return;
 
@@ -183,6 +219,9 @@ export function StudentPortal() {
       await studentStopInstance(token);
       setInstance(null);
       setInfoMsg('Your instance has been terminated.');
+      const st = await studentGetInstance(token);
+      setQuota(st.quota);
+      setCapacity(st.capacity);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to terminate instance.');
     } finally {
@@ -197,6 +236,11 @@ export function StudentPortal() {
       const res = await studentGetInstance(token);
       setInstance(res.instance);
       setPortalOpen(res.portal.isOpen);
+      setClosesAt(res.portal.closesAt);
+      setLifetimeMinutes(res.portal.lifetimeMinutes);
+      setIdleShutdownMinutes(res.portal.idleShutdownMinutes);
+      setQuota(res.quota);
+      setCapacity(res.capacity);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to refresh status.');
     } finally {
@@ -213,6 +257,12 @@ export function StudentPortal() {
       // Fallback ignored
     }
   }
+
+  const quotaExhausted =
+    quota !== null &&
+    quota.maxSessionsPerStudent !== null &&
+    (quota.sessionsRemaining ?? 0) <= 0;
+  const capacityFull = capacity !== null && capacity.activeCount >= capacity.maxInstances;
 
   return (
     <div className="container-narrow">
@@ -238,7 +288,7 @@ export function StudentPortal() {
         <div className="card">
           <h2 className="card-title">Student Sign-In</h2>
           <p className="card-subtitle">
-            Sign in with your ISEP email address and student number to launch or access your Amazon DCV workstation.
+            Sign in with your ISEP email address and student number to launch or access your Kafka lab workstation.
           </p>
 
           <form onSubmit={handleLoginSubmit}>
@@ -300,7 +350,7 @@ export function StudentPortal() {
           <div className="row space-between" style={{ marginBottom: 16 }}>
             <div>
               <h2 className="card-title" style={{ marginBottom: 2 }}>
-                My Amazon DCV Workstation
+                My Kafka Lab Workstation
               </h2>
               <p className="card-subtitle" style={{ marginBottom: 0 }}>
                 Signed in as <strong className="mono">{studentEmail}</strong>
@@ -314,14 +364,57 @@ export function StudentPortal() {
 
           {!instance ? (
             <div>
+              <div className="row" style={{ marginBottom: 14 }}>
+                {quota && quota.maxSessionsPerStudent !== null && (
+                  <span className={quotaExhausted ? 'badge badge-red' : 'badge badge-green'}>
+                    {quota.sessionsRemaining} / {quota.maxSessionsPerStudent} sessions remaining
+                  </span>
+                )}
+                {capacity && (
+                  <span className={capacityFull ? 'badge badge-yellow' : 'badge badge-gray'}>
+                    {capacity.activeCount} / {capacity.maxInstances} slots in use
+                  </span>
+                )}
+                {closesAt && (
+                  <span className="badge badge-gray">
+                    Open until {formatParisTime(closesAt)}
+                  </span>
+                )}
+              </div>
+
               <div className="alert alert-info">
-                Each workstation runs as an <strong>EC2 Spot</strong> instance (Ubuntu + Amazon DCV) and is automatically terminated after{' '}
-                <strong>{lifetimeHours} hours</strong>. Remember to save your work regularly.
+                Each workstation runs as an <strong>EC2 Spot</strong> instance (Ubuntu + Kafka + Amazon DCV) for up to{' '}
+                <strong>{formatDurationLabel(lifetimeMinutes)}</strong>
+                {idleShutdownMinutes
+                  ? ` (or ${idleShutdownMinutes} minutes of inactivity)`
+                  : ''}
+                . <strong>Remember to save your lab report locally before the session ends.</strong>
               </div>
 
               {!portalOpen ? (
                 <div className="alert alert-error">
-                  The portal is currently closed. Please wait for your instructor to open it.
+                  The portal is currently closed{closesAt ? ` (period ended ${formatParisTime(closesAt)})` : ''}.
+                </div>
+              ) : quotaExhausted ? (
+                <div className="alert alert-error">
+                  You have used all {quota?.maxSessionsPerStudent} allowed sessions for this period. Contact your instructor if you need additional access.
+                </div>
+              ) : capacityFull ? (
+                <div>
+                  <div className="alert alert-error">
+                    All {capacity?.maxInstances} workstation slots are currently busy.
+                    {capacity?.nextAvailableAt
+                      ? ` Next slot expected around ${formatParisTime(capacity.nextAvailableAt)} (Paris time).`
+                      : ' Please check back in a few minutes.'}
+                  </div>
+                  <button
+                    className="btn btn-secondary btn-full"
+                    onClick={handleRefresh}
+                    disabled={loading}
+                  >
+                    <RefreshCw size={15} className={loading ? 'spin' : ''} />
+                    Check availability
+                  </button>
                 </div>
               ) : (
                 <button
@@ -392,116 +485,129 @@ export function StudentPortal() {
               );
             })()
           ) : (
-            <div>
-              <div className="row space-between" style={{ marginBottom: 14 }}>
-                <span className={statusBadgeClass(instance.status)}>
-                  {statusLabel(instance.status)}
-                </span>
-                <span className="badge badge-gray">
-                  <Clock size={14} />
-                  Remaining: {formatRemaining(instance.expiresAt, nowMs)}
-                </span>
-              </div>
+            (() => {
+              const remainingMs = Date.parse(instance.expiresAt) - nowMs;
+              const isEndingSoon = Number.isFinite(remainingMs) && remainingMs <= 10 * 60 * 1000;
+              return (
+                <div>
+                  <div className="row space-between" style={{ marginBottom: 14 }}>
+                    <span className={statusBadgeClass(instance.status)}>
+                      {statusLabel(instance.status)}
+                    </span>
+                    <span className={isEndingSoon ? 'badge badge-red' : 'badge badge-gray'}>
+                      <Clock size={14} />
+                      Remaining: {formatRemaining(instance.expiresAt, nowMs)}
+                    </span>
+                  </div>
 
-              <div className="cred-box">
-                <div className="cred-row">
-                  <div>
-                    <div className="cred-label">Amazon DCV URL (port 8443)</div>
-                    <div className="cred-value">
-                      <a href={instance.dcvUrl} target="_blank" rel="noreferrer">
-                        {instance.dcvUrl}
-                      </a>
+                  {isEndingSoon && (
+                    <div className="alert alert-error" style={{ fontSize: '0.85rem' }}>
+                      Less than 10 minutes remaining! Save and download your lab report locally now before automatic shutdown.
+                    </div>
+                  )}
+
+                  <div className="cred-box">
+                    <div className="cred-row">
+                      <div>
+                        <div className="cred-label">Amazon DCV URL (port 8443)</div>
+                        <div className="cred-value">
+                          <a href={instance.dcvUrl} target="_blank" rel="noreferrer">
+                            {instance.dcvUrl}
+                          </a>
+                        </div>
+                      </div>
+                      <div className="row">
+                        <a
+                          className="btn btn-primary btn-sm"
+                          href={instance.dcvUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <ExternalLink size={14} />
+                          Open
+                        </a>
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => copyToClipboard('url', instance.dcvUrl!)}
+                        >
+                          {copiedKey === 'url' ? <Check size={14} /> : <Copy size={14} />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="cred-row">
+                      <div>
+                        <div className="cred-label">Username</div>
+                        <div className="cred-value">{instance.username}</div>
+                      </div>
+                      <button
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => copyToClipboard('user', instance.username!)}
+                      >
+                        {copiedKey === 'user' ? <Check size={14} /> : <Copy size={14} />}
+                        {copiedKey === 'user' ? 'Copied' : 'Copy'}
+                      </button>
+                    </div>
+
+                    <div className="cred-row">
+                      <div>
+                        <div className="cred-label">Password</div>
+                        <div className="cred-value">
+                          {showPassword ? instance.password : '••••••••••••••••'}
+                        </div>
+                      </div>
+                      <div className="row">
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => setShowPassword((v) => !v)}
+                        >
+                          {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                        </button>
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => copyToClipboard('pass', instance.password!)}
+                        >
+                          {copiedKey === 'pass' ? <Check size={14} /> : <Copy size={14} />}
+                          {copiedKey === 'pass' ? 'Copied' : 'Copy'}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="cred-row">
+                      <div>
+                        <div className="cred-label">Auto-termination (Paris time)</div>
+                        <div className="cred-value">{formatParisTime(instance.expiresAt)}</div>
+                      </div>
+                      <span className="cred-label mono">{instance.instanceId}</span>
                     </div>
                   </div>
-                  <div className="row">
-                    <a
-                      className="btn btn-primary btn-sm"
-                      href={instance.dcvUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      <ExternalLink size={14} />
-                      Open
-                    </a>
+
+                  <div className="alert alert-info" style={{ fontSize: '0.82rem' }}>
+                    Your workstation passed the Amazon DCV healthcheck and is ready. Remember to save your lab report locally before the session ends
+                    {idleShutdownMinutes ? ` (or after ${idleShutdownMinutes} min of inactivity)` : ''}.
+                  </div>
+
+                  <div className="row space-between">
                     <button
                       className="btn btn-secondary btn-sm"
-                      onClick={() => copyToClipboard('url', instance.dcvUrl!)}
+                      onClick={handleRefresh}
+                      disabled={loading}
                     >
-                      {copiedKey === 'url' ? <Check size={14} /> : <Copy size={14} />}
+                      <RefreshCw size={15} />
+                      Refresh
+                    </button>
+                    <button
+                      className="btn btn-danger btn-sm"
+                      onClick={handleStop}
+                      disabled={loading}
+                    >
+                      <Power size={15} />
+                      Terminate My Instance
                     </button>
                   </div>
                 </div>
-
-                <div className="cred-row">
-                  <div>
-                    <div className="cred-label">Username</div>
-                    <div className="cred-value">{instance.username}</div>
-                  </div>
-                  <button
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => copyToClipboard('user', instance.username!)}
-                  >
-                    {copiedKey === 'user' ? <Check size={14} /> : <Copy size={14} />}
-                    {copiedKey === 'user' ? 'Copied' : 'Copy'}
-                  </button>
-                </div>
-
-                <div className="cred-row">
-                  <div>
-                    <div className="cred-label">Password</div>
-                    <div className="cred-value">
-                      {showPassword ? instance.password : '••••••••••••••••'}
-                    </div>
-                  </div>
-                  <div className="row">
-                    <button
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => setShowPassword((v) => !v)}
-                    >
-                      {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
-                    </button>
-                    <button
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => copyToClipboard('pass', instance.password!)}
-                    >
-                      {copiedKey === 'pass' ? <Check size={14} /> : <Copy size={14} />}
-                      {copiedKey === 'pass' ? 'Copied' : 'Copy'}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="cred-row">
-                  <div>
-                    <div className="cred-label">Auto-termination (Paris time)</div>
-                    <div className="cred-value">{formatParisTime(instance.expiresAt)}</div>
-                  </div>
-                  <span className="cred-label mono">{instance.instanceId}</span>
-                </div>
-              </div>
-
-              <div className="alert alert-info" style={{ fontSize: '0.82rem' }}>
-                Your workstation passed the Amazon DCV healthcheck and is ready. If your browser displays a self-signed HTTPS certificate warning, click Advanced and proceed.
-              </div>
-
-              <div className="row space-between">
-                <button
-                  className="btn btn-secondary btn-sm"
-                  onClick={handleRefresh}
-                  disabled={loading}
-                >
-                  <RefreshCw size={15} />
-                  Refresh
-                </button>
-                <button
-                  className="btn btn-danger btn-sm"
-                  onClick={handleStop}
-                  disabled={loading}
-                >
-                  <Power size={15} />
-                  Terminate My Instance
-                </button>
-              </div>
-            </div>
+              );
+            })()
           )}
         </div>
       )}

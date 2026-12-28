@@ -3,8 +3,10 @@ import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from '
 import {
   finalizeInstanceCreation,
   getActiveInstanceForEmail,
+  getCapacitySummary,
   getPortalConfig,
   getStudent,
+  isPortalEffectivelyOpen,
   markInstanceTerminated,
   recordFailedLogin,
   reserveInstanceSlot,
@@ -22,7 +24,12 @@ import {
 import { getBearerToken, jsonResponse, parseJsonBody } from '../shared/http.js';
 import { cancelAutoTermination, scheduleAutoTermination } from '../shared/scheduler.js';
 import { getSigningSecret } from '../shared/secrets.js';
-import { TERMINAL_STATUSES, type InstanceRecord } from '../shared/types.js';
+import {
+  TERMINAL_STATUSES,
+  type InstanceRecord,
+  type PortalConfigRecord,
+  type StudentRecord,
+} from '../shared/types.js';
 import {
   buildDcvUrl,
   constantTimeStringEquals,
@@ -35,10 +42,30 @@ import {
 } from '../shared/validation.js';
 
 const DEFAULT_MAX_INSTANCES = Number(process.env.DEFAULT_MAX_INSTANCES ?? '45');
-const LIFETIME_HOURS = Number(process.env.INSTANCE_LIFETIME_HOURS ?? '6');
+const DEFAULT_LIFETIME_MINUTES = Number(process.env.INSTANCE_LIFETIME_HOURS ?? '6') * 60;
 const DCV_USERNAME = process.env.DCV_USERNAME ?? 'student';
 const MIN_READY_SECONDS = 60;
 const MAX_PROVISIONING_WAIT_SECONDS = 150;
+
+function buildPortalInfo(config: PortalConfigRecord) {
+  return {
+    isOpen: isPortalEffectivelyOpen(config),
+    closesAt: config.closesAt,
+    requiresSessionCode: Boolean(config.sessionCode),
+    lifetimeMinutes: config.lifetimeMinutes,
+    idleShutdownMinutes: config.idleShutdownMinutes,
+  };
+}
+
+function buildQuotaInfo(student: StudentRecord, config: PortalConfigRecord) {
+  const max = config.maxSessionsPerStudent;
+  const used = student.sessionsUsed;
+  return {
+    sessionsUsed: used,
+    maxSessionsPerStudent: max,
+    sessionsRemaining: max !== null ? Math.max(0, max - used) : null,
+  };
+}
 
 async function syncInstanceLiveState(inst: InstanceRecord): Promise<InstanceRecord | null> {
   if (TERMINAL_STATUSES.has(inst.status)) return null;
@@ -100,9 +127,10 @@ function sanitizeInstanceForStudent(inst: InstanceRecord) {
 }
 
 async function handlePortalStatus(): Promise<APIGatewayProxyStructuredResultV2> {
-  const config = await getPortalConfig(DEFAULT_MAX_INSTANCES);
+  const config = await getPortalConfig(DEFAULT_MAX_INSTANCES, DEFAULT_LIFETIME_MINUTES);
   return jsonResponse(200, {
-    isOpen: config.isOpen,
+    isOpen: isPortalEffectivelyOpen(config),
+    closesAt: config.closesAt,
     requiresSessionCode: Boolean(config.sessionCode),
   });
 }
@@ -130,7 +158,7 @@ async function handleLogin(
   }
 
   const [config, student, secret] = await Promise.all([
-    getPortalConfig(DEFAULT_MAX_INSTANCES),
+    getPortalConfig(DEFAULT_MAX_INSTANCES, DEFAULT_LIFETIME_MINUTES),
     getStudent(email),
     getSigningSecret(),
   ]);
@@ -159,7 +187,10 @@ async function handleLogin(
 
   if (config.sessionCode) {
     const providedCode = typeof body.sessionCode === 'string' ? body.sessionCode.trim() : '';
-    if (!providedCode || !constantTimeStringEquals(providedCode.toUpperCase(), config.sessionCode.toUpperCase())) {
+    if (
+      !providedCode ||
+      !constantTimeStringEquals(providedCode.toUpperCase(), config.sessionCode.toUpperCase())
+    ) {
       return jsonResponse(403, {
         error: 'Invalid lab session code.',
       });
@@ -170,8 +201,12 @@ async function handleLogin(
     await resetStudentLock(email);
   }
 
-  const token = signStudentToken(email, secret, LIFETIME_HOURS * 3600);
-  const existing = await getActiveInstanceForEmail(email);
+  const tokenTtlSec = Math.max(config.lifetimeMinutes, 120) * 60;
+  const token = signStudentToken(email, secret, tokenTtlSec);
+  const [existing, capacity] = await Promise.all([
+    getActiveInstanceForEmail(email),
+    getCapacitySummary(config.maxInstances),
+  ]);
   const synced = existing ? await syncInstanceLiveState(existing) : null;
 
   return jsonResponse(200, {
@@ -180,11 +215,9 @@ async function handleLogin(
       email: student.email,
       fullName: student.fullName ?? null,
     },
-    portal: {
-      isOpen: config.isOpen,
-      requiresSessionCode: Boolean(config.sessionCode),
-      lifetimeHours: LIFETIME_HOURS,
-    },
+    portal: buildPortalInfo(config),
+    quota: buildQuotaInfo(student, config),
+    capacity,
     instance: synced ? sanitizeInstanceForStudent(synced) : null,
   });
 }
@@ -208,19 +241,25 @@ async function handleGetInstance(
     return jsonResponse(401, { error: 'Session expired. Please sign in again.' });
   }
 
-  const [config, existing] = await Promise.all([
-    getPortalConfig(DEFAULT_MAX_INSTANCES),
+  const [config, student, existing] = await Promise.all([
+    getPortalConfig(DEFAULT_MAX_INSTANCES, DEFAULT_LIFETIME_MINUTES),
+    getStudent(auth.email),
     getActiveInstanceForEmail(auth.email),
   ]);
 
-  const synced = existing ? await syncInstanceLiveState(existing) : null;
+  if (!student) {
+    return jsonResponse(403, { error: 'Access revoked.' });
+  }
+
+  const [synced, capacity] = await Promise.all([
+    existing ? syncInstanceLiveState(existing) : Promise.resolve(null),
+    getCapacitySummary(config.maxInstances),
+  ]);
 
   return jsonResponse(200, {
-    portal: {
-      isOpen: config.isOpen,
-      requiresSessionCode: Boolean(config.sessionCode),
-      lifetimeHours: LIFETIME_HOURS,
-    },
+    portal: buildPortalInfo(config),
+    quota: buildQuotaInfo(student, config),
+    capacity,
     instance: synced ? sanitizeInstanceForStudent(synced) : null,
   });
 }
@@ -234,7 +273,7 @@ async function handleCreateInstance(
   }
 
   const [config, student] = await Promise.all([
-    getPortalConfig(DEFAULT_MAX_INSTANCES),
+    getPortalConfig(DEFAULT_MAX_INSTANCES, DEFAULT_LIFETIME_MINUTES),
     getStudent(auth.email),
   ]);
 
@@ -242,9 +281,13 @@ async function handleCreateInstance(
     return jsonResponse(403, { error: 'Access revoked.' });
   }
 
-  if (!config.isOpen) {
+  if (!isPortalEffectivelyOpen(config)) {
+    const expiredByDate =
+      config.isOpen && config.closesAt && Date.parse(config.closesAt) <= Date.now();
     return jsonResponse(403, {
-      error: 'The portal is currently closed by your instructor.',
+      error: expiredByDate
+        ? 'The self-service lab period has ended.'
+        : 'The portal is currently closed by your instructor.',
     });
   }
 
@@ -259,21 +302,31 @@ async function handleCreateInstance(
   }
 
   const reservationId = crypto.randomUUID();
-  const slot = await reserveInstanceSlot(auth.email, config.maxInstances, reservationId);
+  const slot = await reserveInstanceSlot(
+    auth.email,
+    config.maxInstances,
+    reservationId,
+    config.maxSessionsPerStudent,
+  );
   if (!slot.ok) {
     if (slot.reason === 'ALREADY_HAS_INSTANCE') {
       return jsonResponse(409, {
         error: 'An instance is already provisioning or running for your account.',
       });
     }
+    if (slot.reason === 'STUDENT_QUOTA_EXCEEDED') {
+      return jsonResponse(403, {
+        error: `You have used all ${config.maxSessionsPerStudent} allowed lab sessions for this period.`,
+      });
+    }
     return jsonResponse(503, {
-      error: `Maximum capacity reached (${config.maxInstances} active instances). Please contact your instructor.`,
+      error: `All ${config.maxInstances} workstation slots are currently in use. Please try again shortly.`,
     });
   }
 
   const { username, password, authToken } = generateStudentCredentials(DCV_USERNAME);
   const createdAt = new Date();
-  const expiresAt = new Date(createdAt.getTime() + LIFETIME_HOURS * 3600 * 1000);
+  const expiresAt = new Date(createdAt.getTime() + config.lifetimeMinutes * 60 * 1000);
 
   let launchedInstanceId: string | null = null;
   let scheduleName = '';
@@ -285,6 +338,8 @@ async function handleCreateInstance(
       password,
       authToken,
       expiresAtIso: expiresAt.toISOString(),
+      lifetimeMinutes: config.lifetimeMinutes,
+      idleShutdownMinutes: config.idleShutdownMinutes,
     });
     launchedInstanceId = launchRes.instanceId;
 
@@ -308,8 +363,14 @@ async function handleCreateInstance(
 
     await finalizeInstanceCreation(record, reservationId);
 
+    const updatedStudent: StudentRecord = {
+      ...student,
+      sessionsUsed: student.sessionsUsed + (slot.quotaCharged ? 1 : 0),
+    };
+
     return jsonResponse(202, {
       instance: sanitizeInstanceForStudent(record),
+      quota: buildQuotaInfo(updatedStudent, config),
     });
   } catch (err) {
     console.error('Failed to launch Spot instance for student', {
@@ -323,11 +384,11 @@ async function handleCreateInstance(
     if (launchedInstanceId) {
       await terminateEc2Instance(launchedInstanceId);
     }
-    await rollbackReservation(auth.email, reservationId);
+    await rollbackReservation(auth.email, reservationId, slot.quotaCharged);
 
     return jsonResponse(503, {
       error:
-        'Unable to launch a Spot instance right now (AWS capacity temporarily unavailable). Please try again shortly.',
+        'Unable to launch a Spot instance right now (AWS capacity temporarily unavailable). Your session credit was not charged; please try again shortly.',
     });
   }
 }

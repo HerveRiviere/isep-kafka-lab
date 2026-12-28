@@ -33,7 +33,31 @@ export interface PortalConfig {
   isOpen: boolean;
   sessionCode: string | null;
   maxInstances: number;
+  lifetimeMinutes: number;
+  maxSessionsPerStudent: number | null;
+  closesAt: string | null;
+  idleShutdownMinutes: number | null;
   updatedAt: string;
+}
+
+export interface StudentPortalInfo {
+  isOpen: boolean;
+  closesAt: string | null;
+  requiresSessionCode: boolean;
+  lifetimeMinutes: number;
+  idleShutdownMinutes: number | null;
+}
+
+export interface StudentQuotaInfo {
+  sessionsUsed: number;
+  maxSessionsPerStudent: number | null;
+  sessionsRemaining: number | null;
+}
+
+export interface CapacityInfo {
+  activeCount: number;
+  maxInstances: number;
+  nextAvailableAt: string | null;
 }
 
 export interface AdminStudent {
@@ -42,6 +66,8 @@ export interface AdminStudent {
   fullName: string | null;
   failedAttempts: number;
   lockedUntil: string | null;
+  sessionsUsed: number;
+  lastSessionAt: string | null;
   updatedAt: string;
 }
 
@@ -77,6 +103,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
 
 export async function getPortalStatus(): Promise<{
   isOpen: boolean;
+  closesAt: string | null;
   requiresSessionCode: boolean;
 }> {
   return requestJson('/api/student/portal-status');
@@ -89,7 +116,9 @@ export async function studentLogin(payload: {
 }): Promise<{
   token: string;
   student: { email: string; fullName: string | null };
-  portal: { isOpen: boolean; requiresSessionCode: boolean; lifetimeHours: number };
+  portal: StudentPortalInfo;
+  quota: StudentQuotaInfo;
+  capacity: CapacityInfo;
   instance: StudentInstance | null;
 }> {
   return requestJson('/api/student/login', {
@@ -100,7 +129,9 @@ export async function studentLogin(payload: {
 }
 
 export async function studentGetInstance(token: string): Promise<{
-  portal: { isOpen: boolean; requiresSessionCode: boolean; lifetimeHours: number };
+  portal: StudentPortalInfo;
+  quota: StudentQuotaInfo;
+  capacity: CapacityInfo;
   instance: StudentInstance | null;
 }> {
   return requestJson('/api/student/instance', {
@@ -110,6 +141,7 @@ export async function studentGetInstance(token: string): Promise<{
 
 export async function studentLaunchInstance(token: string): Promise<{
   instance: StudentInstance;
+  quota?: StudentQuotaInfo;
 }> {
   return requestJson('/api/student/instance', {
     method: 'POST',
@@ -179,6 +211,10 @@ export async function adminUpdateConfig(patch: {
   isOpen?: boolean;
   sessionCode?: string | null;
   maxInstances?: number;
+  lifetimeMinutes?: number;
+  maxSessionsPerStudent?: number | null;
+  closesAt?: string | null;
+  idleShutdownMinutes?: number | null;
 }): Promise<{ config: PortalConfig }> {
   return adminRequest('/api/admin/config', {
     method: 'PUT',
@@ -217,6 +253,18 @@ export async function adminDeleteStudent(email: string): Promise<void> {
 
 export async function adminUnlockStudent(email: string): Promise<void> {
   await adminRequest(`/api/admin/students/${encodeURIComponent(email)}/unlock`, {
+    method: 'POST',
+  });
+}
+
+export async function adminResetStudentQuota(email: string): Promise<void> {
+  await adminRequest(`/api/admin/students/${encodeURIComponent(email)}/reset-quota`, {
+    method: 'POST',
+  });
+}
+
+export async function adminResetAllQuotas(): Promise<{ resetCount: number }> {
+  return adminRequest('/api/admin/students/reset-all-quotas', {
     method: 'POST',
   });
 }

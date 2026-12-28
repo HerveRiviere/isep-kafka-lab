@@ -79,6 +79,20 @@ export function buildDcvUrl(publicIp: string, authToken?: string, sessionName = 
     : `https://${publicIp}:8443`;
 }
 
+export function isPortalEffectivelyOpen(
+  config: { isOpen: boolean; closesAt: string | null },
+  nowMs = Date.now(),
+): boolean {
+  if (!config.isOpen) return false;
+  if (config.closesAt) {
+    const closesMs = Date.parse(config.closesAt);
+    if (Number.isFinite(closesMs) && nowMs >= closesMs) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function base64UrlEncode(input: Buffer | string): string {
   const buf = typeof input === 'string' ? Buffer.from(input, 'utf8') : input;
   return buf.toString('base64url');

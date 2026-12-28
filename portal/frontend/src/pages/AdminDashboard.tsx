@@ -24,6 +24,8 @@ import {
   adminKillInstance,
   adminListInstances,
   adminListStudents,
+  adminResetAllQuotas,
+  adminResetStudentQuota,
   adminUnlockStudent,
   adminUpdateConfig,
   type AdminInstance,
@@ -53,6 +55,10 @@ export function AdminDashboard() {
     isOpen: true,
     sessionCode: null,
     maxInstances: 45,
+    lifetimeMinutes: 360,
+    maxSessionsPerStudent: null,
+    closesAt: null,
+    idleShutdownMinutes: null,
     updatedAt: '',
   });
   const [students, setStudents] = useState<AdminStudent[]>([]);
@@ -71,6 +77,10 @@ export function AdminDashboard() {
   const [cfgOpen, setCfgOpen] = useState(true);
   const [cfgSessionCode, setCfgSessionCode] = useState('');
   const [cfgMaxInstances, setCfgMaxInstances] = useState(45);
+  const [cfgLifetimeMinutes, setCfgLifetimeMinutes] = useState(360);
+  const [cfgMaxSessions, setCfgMaxSessions] = useState('');
+  const [cfgIdleMinutes, setCfgIdleMinutes] = useState('');
+  const [cfgClosesAt, setCfgClosesAt] = useState('');
 
   const [csvInput, setCsvInput] = useState('');
   const [singleEmail, setSingleEmail] = useState('');
@@ -84,6 +94,14 @@ export function AdminDashboard() {
     return () => clearInterval(id);
   }, []);
 
+  function toLocalDateTimeInput(iso: string | null): string {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
   const loadInstancesAndConfig = useCallback(async () => {
     try {
       const res = await adminListInstances();
@@ -93,6 +111,14 @@ export function AdminDashboard() {
       setCfgOpen(res.config.isOpen);
       setCfgSessionCode(res.config.sessionCode ?? '');
       setCfgMaxInstances(res.config.maxInstances);
+      setCfgLifetimeMinutes(res.config.lifetimeMinutes);
+      setCfgMaxSessions(
+        res.config.maxSessionsPerStudent !== null ? String(res.config.maxSessionsPerStudent) : '',
+      );
+      setCfgIdleMinutes(
+        res.config.idleShutdownMinutes !== null ? String(res.config.idleShutdownMinutes) : '',
+      );
+      setCfgClosesAt(toLocalDateTimeInput(res.config.closesAt));
     } catch (err) {
       if (!getAdminIdToken()) {
         setIsAuthenticated(false);
@@ -203,16 +229,41 @@ export function AdminDashboard() {
     }
   }
 
+  function applyTpPreset() {
+    setCfgOpen(true);
+    setCfgMaxInstances(45);
+    setCfgLifetimeMinutes(360);
+    setCfgMaxSessions('');
+    setCfgIdleMinutes('');
+    setCfgClosesAt('');
+  }
+
+  function applyPostLabPreset() {
+    setCfgOpen(true);
+    setCfgMaxInstances(5);
+    setCfgLifetimeMinutes(90);
+    setCfgMaxSessions('3');
+    setCfgIdleMinutes('45');
+    const inSevenDays = new Date(Date.now() + 7 * 24 * 3600 * 1000);
+    inSevenDays.setHours(23, 59, 0, 0);
+    setCfgClosesAt(toLocalDateTimeInput(inSevenDays.toISOString()));
+  }
+
   async function handleSaveConfig(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setSuccessMsg(null);
     setLoading(true);
     try {
+      const closesAtIso = cfgClosesAt.trim() ? new Date(cfgClosesAt).toISOString() : null;
       const res = await adminUpdateConfig({
         isOpen: cfgOpen,
         sessionCode: cfgSessionCode.trim() ? cfgSessionCode.trim() : null,
         maxInstances: Number(cfgMaxInstances),
+        lifetimeMinutes: Number(cfgLifetimeMinutes),
+        maxSessionsPerStudent: cfgMaxSessions.trim() ? Number(cfgMaxSessions) : null,
+        idleShutdownMinutes: cfgIdleMinutes.trim() ? Number(cfgIdleMinutes) : null,
+        closesAt: closesAtIso,
       });
       setConfig(res.config);
       setSuccessMsg('Portal configuration saved.');
@@ -302,6 +353,32 @@ export function AdminDashboard() {
       await loadStudents();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to unlock account.');
+    }
+  }
+
+  async function handleResetStudentQuota(email: string) {
+    setError(null);
+    try {
+      await adminResetStudentQuota(email);
+      setSuccessMsg(`Session quota reset for ${email}.`);
+      await loadStudents();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to reset student quota.');
+    }
+  }
+
+  async function handleResetAllQuotas() {
+    if (!window.confirm('Reset session usage counters to 0 for ALL students?')) return;
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await adminResetAllQuotas();
+      setSuccessMsg(`Reset session quotas for ${res.resetCount} student(s).`);
+      await loadStudents();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to reset quotas.');
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -584,11 +661,20 @@ export function AdminDashboard() {
       )}
 
       {activeTab === 'config' && (
-        <div className="card" style={{ maxWidth: 640 }}>
+        <div className="card" style={{ maxWidth: 680 }}>
           <h2 className="card-title">Portal Controls</h2>
           <p className="card-subtitle">
-            Open or close student instance launches, set an optional classroom session code, and adjust the global capacity cap.
+            Switch between Lab Mode (TP) and Post-Lab Self-Service Mode, or customize limits manually.
           </p>
+
+          <div className="row" style={{ marginBottom: 18 }}>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={applyTpPreset}>
+              Apply Lab Mode (45 max, 6h, unlimited)
+            </button>
+            <button type="button" className="btn btn-primary btn-sm" onClick={applyPostLabPreset}>
+              Apply Post-Lab Mode (5 max, 90m, 3 sessions, 45m idle)
+            </button>
+          </div>
 
           <form onSubmit={handleSaveConfig}>
             <div className="field">
@@ -600,6 +686,85 @@ export function AdminDashboard() {
                 />
                 <strong>Portal Open</strong> (allow students to start new instances)
               </label>
+            </div>
+
+            <div className="grid-2">
+              <div className="field">
+                <label htmlFor="maxInst">Global Concurrent Cap</label>
+                <input
+                  id="maxInst"
+                  type="number"
+                  min={1}
+                  max={200}
+                  className="input"
+                  value={cfgMaxInstances}
+                  onChange={(e) => setCfgMaxInstances(Number(e.target.value))}
+                  required
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="lifeMin">Session Duration (minutes, 15-360)</label>
+                <input
+                  id="lifeMin"
+                  type="number"
+                  min={15}
+                  max={360}
+                  className="input"
+                  value={cfgLifetimeMinutes}
+                  onChange={(e) => setCfgLifetimeMinutes(Number(e.target.value))}
+                  required
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="maxSess">Max Sessions per Student (blank = unlimited)</label>
+                <input
+                  id="maxSess"
+                  type="number"
+                  min={1}
+                  max={50}
+                  className="input"
+                  placeholder="Unlimited"
+                  value={cfgMaxSessions}
+                  onChange={(e) => setCfgMaxSessions(e.target.value)}
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="idleMin">Idle Auto-Shutdown (min, blank = off)</label>
+                <input
+                  id="idleMin"
+                  type="number"
+                  min={10}
+                  max={240}
+                  className="input"
+                  placeholder="Disabled"
+                  value={cfgIdleMinutes}
+                  onChange={(e) => setCfgIdleMinutes(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="field">
+              <label htmlFor="closesAt">Auto-Close Date/Time (optional, local time)</label>
+              <div className="row">
+                <input
+                  id="closesAt"
+                  type="datetime-local"
+                  className="input"
+                  style={{ flex: 1 }}
+                  value={cfgClosesAt}
+                  onChange={(e) => setCfgClosesAt(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setCfgClosesAt('')}
+                >
+                  Clear
+                </button>
+              </div>
             </div>
 
             <div className="field">
@@ -629,21 +794,6 @@ export function AdminDashboard() {
                   Clear
                 </button>
               </div>
-            </div>
-
-            <div className="field">
-              <label htmlFor="maxInst">Global Concurrent Instance Cap</label>
-              <input
-                id="maxInst"
-                type="number"
-                min={1}
-                max={200}
-                className="input"
-                style={{ width: 160 }}
-                value={cfgMaxInstances}
-                onChange={(e) => setCfgMaxInstances(Number(e.target.value))}
-                required
-              />
             </div>
 
             <button type="submit" className="btn btn-primary" disabled={loading}>
@@ -757,14 +907,24 @@ export function AdminDashboard() {
               <h2 className="card-title" style={{ margin: 0 }}>
                 Authorized Students ({filteredStudents.length})
               </h2>
-              <input
-                type="text"
-                className="input"
-                style={{ width: 260 }}
-                placeholder="Search student..."
-                value={studentFilter}
-                onChange={(e) => setStudentFilter(e.target.value)}
-              />
+              <div className="row">
+                <input
+                  type="text"
+                  className="input"
+                  style={{ width: 240 }}
+                  placeholder="Search student..."
+                  value={studentFilter}
+                  onChange={(e) => setStudentFilter(e.target.value)}
+                />
+                <button
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => void handleResetAllQuotas()}
+                  disabled={loading}
+                >
+                  <RefreshCw size={13} />
+                  Reset All Quotas
+                </button>
+              </div>
             </div>
 
             <div className="table-wrap">
@@ -774,6 +934,7 @@ export function AdminDashboard() {
                     <th>Email</th>
                     <th>Name</th>
                     <th>Student Number</th>
+                    <th>Sessions</th>
                     <th>Security</th>
                     <th>Actions</th>
                   </tr>
@@ -781,18 +942,25 @@ export function AdminDashboard() {
                 <tbody>
                   {filteredStudents.length === 0 ? (
                     <tr>
-                      <td colSpan={5} style={{ textAlign: 'center', color: 'var(--muted)', padding: 24 }}>
+                      <td colSpan={6} style={{ textAlign: 'center', color: 'var(--muted)', padding: 24 }}>
                         No students registered yet. Import your CSV roster above.
                       </td>
                     </tr>
                   ) : (
                     filteredStudents.map((s) => {
                       const isLocked = Boolean(s.lockedUntil && Date.parse(s.lockedUntil) > nowMs);
+                      const quotaMax = config.maxSessionsPerStudent;
+                      const quotaHit = quotaMax !== null && s.sessionsUsed >= quotaMax;
                       return (
                         <tr key={s.email}>
                           <td className="mono">{s.email}</td>
                           <td>{s.fullName ?? '-'}</td>
                           <td className="mono">{s.studentNumberHint}</td>
+                          <td>
+                            <span className={quotaHit ? 'badge badge-red' : 'badge badge-gray'}>
+                              {quotaMax !== null ? `${s.sessionsUsed} / ${quotaMax}` : `${s.sessionsUsed}`}
+                            </span>
+                          </td>
                           <td>
                             {isLocked ? (
                               <span className="badge badge-red">Locked (5 failures)</span>
@@ -804,6 +972,14 @@ export function AdminDashboard() {
                           </td>
                           <td>
                             <div className="row">
+                              {s.sessionsUsed > 0 && (
+                                <button
+                                  className="btn btn-secondary btn-sm"
+                                  onClick={() => void handleResetStudentQuota(s.email)}
+                                >
+                                  Reset Quota
+                                </button>
+                              )}
                               {(isLocked || s.failedAttempts > 0) && (
                                 <button
                                   className="btn btn-secondary btn-sm"

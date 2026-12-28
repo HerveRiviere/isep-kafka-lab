@@ -16,6 +16,10 @@ export interface PortalConfigRecord {
   isOpen: boolean;
   sessionCode: string | null;
   maxInstances: number;
+  lifetimeMinutes: number;
+  maxSessionsPerStudent: number | null;
+  closesAt: string | null;
+  idleShutdownMinutes: number | null;
   updatedAt: string;
 }
 
@@ -26,6 +30,8 @@ export interface StudentRecord {
   fullName?: string;
   failedAttempts: number;
   lockedUntil?: string | null;
+  sessionsUsed: number;
+  lastSessionAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }

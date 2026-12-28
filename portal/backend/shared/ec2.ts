@@ -13,21 +13,70 @@ export interface UserDataParams {
   username: string;
   password: string;
   authToken: string;
-  lifetimeHours: number;
+  lifetimeMinutes: number;
+  idleShutdownMinutes?: number | null;
 }
 
 /**
  * Generates an Ubuntu cloud-init script tailored for the pre-configured Amazon DCV AMI:
  * 1. Ensures the DCV user (default: "student") exists and updates its password via chpasswd.
  * 2. Configures a local-only (127.0.0.1:8444) Amazon DCV external auth-token-verifier so
- *    students can connect in 1 click via https://<IP>:8443/?authToken=<TOKEN>.
- * 3. Schedules an OS-level poweroff fallback at lifetimeHours * 60 minutes.
- * 4. Scrubs cloud-init user-data caches so credentials do not remain on disk.
+ *    students can connect in 1 click via https://<IP>:8443/?authToken=<TOKEN>#lab.
+ * 3. Schedules an OS-level poweroff fallback at lifetimeMinutes.
+ * 4. Optionally installs a cron idle watchdog that shuts down after idleShutdownMinutes
+ *    of zero active DCV connections (with a 15-minute boot grace period).
+ * 5. Scrubs cloud-init user-data caches so credentials do not remain on disk.
  */
 export function buildUbuntuDcvUserData(params: UserDataParams): string {
   const passwordB64 = Buffer.from(params.password, 'utf8').toString('base64');
   const tokenB64 = Buffer.from(params.authToken, 'utf8').toString('base64');
-  const shutdownMinutes = Math.max(1, Math.round(params.lifetimeHours * 60));
+  const shutdownMinutes = Math.max(15, Math.round(params.lifetimeMinutes));
+  const idleMinutes =
+    typeof params.idleShutdownMinutes === 'number' && params.idleShutdownMinutes >= 10
+      ? Math.round(params.idleShutdownMinutes)
+      : null;
+
+  const idleWatchdogBlock = idleMinutes
+    ? `
+# 4b. Install DCV idle watchdog (${idleMinutes} min without active DCV connection, 15 min boot grace)
+cat <<'IDLEEOF' > /usr/local/bin/dcv-idle-watchdog.sh
+#!/bin/bash
+set -euo pipefail
+
+IDLE_LIMIT=${idleMinutes}
+STATE_FILE="/run/dcv-idle-minutes"
+
+# Boot grace period: 15 minutes (900 seconds)
+UPTIME_SEC=$(awk '{print int($1)}' /proc/uptime)
+if [ "$UPTIME_SEC" -lt 900 ]; then
+  echo 0 > "$STATE_FILE"
+  exit 0
+fi
+
+CONNS=$(dcv describe-session lab --json 2>/dev/null | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('num-of-connections', 0))" 2>/dev/null || echo 0)
+if [ "\${CONNS:-0}" -gt 0 ]; then
+  echo 0 > "$STATE_FILE"
+  exit 0
+fi
+
+PREV=$(cat "$STATE_FILE" 2>/dev/null || echo 0)
+NEXT=$((PREV + 5))
+echo "$NEXT" > "$STATE_FILE"
+
+if [ "$NEXT" -ge "$IDLE_LIMIT" ]; then
+  shutdown -h now "ISEP portal idle shutdown (\${IDLE_LIMIT}m with no DCV connections)"
+fi
+IDLEEOF
+chmod 755 /usr/local/bin/dcv-idle-watchdog.sh
+
+cat <<'CRONEOF' > /etc/cron.d/dcv-idle-watchdog
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+*/5 * * * * root /usr/local/bin/dcv-idle-watchdog.sh
+CRONEOF
+chmod 644 /etc/cron.d/dcv-idle-watchdog
+`
+    : '';
 
   const script = `#!/bin/bash
 set -euo pipefail
@@ -123,9 +172,9 @@ systemctl restart dcvserver || systemctl start dcvserver || true
 sleep 3
 dcv list-sessions 2>/dev/null | grep -q "Session: 'lab'" || /usr/local/bin/dcv-start-session || true
 
-# 4. OS-level 6h safety shutdown (paired with InstanceInitiatedShutdownBehavior=terminate)
+# 4. OS-level safety shutdown (paired with InstanceInitiatedShutdownBehavior=terminate)
 shutdown -h +${shutdownMinutes} "ISEP portal automatic shutdown" || true
-
+${idleWatchdogBlock}
 # 5. Scrub user-data cache from cloud-init directory
 rm -f /var/lib/cloud/instance/user-data.txt /var/lib/cloud/instance/user-data.txt.i /var/lib/cloud/instances/*/user-data.txt* 2>/dev/null || true
 `;
@@ -139,6 +188,8 @@ export interface LaunchSpotParams {
   password: string;
   authToken: string;
   expiresAtIso: string;
+  lifetimeMinutes: number;
+  idleShutdownMinutes?: number | null;
 }
 
 export interface LaunchSpotResult {
@@ -159,7 +210,6 @@ export async function launchSpotInstance(params: LaunchSpotParams): Promise<Laun
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
-  const lifetimeHours = Number(process.env.INSTANCE_LIFETIME_HOURS ?? '6');
 
   if (!launchTemplateId) {
     throw new Error('LAUNCH_TEMPLATE_ID is not configured');
@@ -172,7 +222,8 @@ export async function launchSpotInstance(params: LaunchSpotParams): Promise<Laun
     username: params.username,
     password: params.password,
     authToken: params.authToken,
-    lifetimeHours,
+    lifetimeMinutes: params.lifetimeMinutes,
+    idleShutdownMinutes: params.idleShutdownMinutes,
   });
 
   const candidateTypes = [primaryType, ...fallbackTypes.filter((t) => t !== primaryType)];

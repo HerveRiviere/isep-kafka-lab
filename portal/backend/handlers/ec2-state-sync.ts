@@ -2,6 +2,7 @@ import {
   getInstanceById,
   listInstances,
   markInstanceTerminated,
+  refundStudentSession,
   setInstancePublicIp,
 } from '../shared/dynamodb.js';
 import {
@@ -87,7 +88,10 @@ async function handleEc2Event(event: Ec2StateChangeEvent): Promise<void> {
   if (event['detail-type'] === 'EC2 Spot Instance Interruption Warning') {
     console.log(`Spot interruption warning for ${instanceId}`);
     await cancelAutoTermination(record.scheduleName);
-    await markInstanceTerminated(instanceId, 'SPOT_INTERRUPTED');
+    const transitioned = await markInstanceTerminated(instanceId, 'SPOT_INTERRUPTED');
+    if (transitioned) {
+      await refundStudentSession(record.email);
+    }
     return;
   }
 

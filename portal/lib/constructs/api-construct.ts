@@ -386,6 +386,12 @@ export class ApiConstruct extends Construct {
       authorizer: adminAuthorizer,
     });
     httpApi.addRoutes({
+      path: '/api/admin/students/reset-all-quotas',
+      methods: [apigwv2.HttpMethod.POST],
+      integration: adminIntegration,
+      authorizer: adminAuthorizer,
+    });
+    httpApi.addRoutes({
       path: '/api/admin/students/{email}',
       methods: [apigwv2.HttpMethod.DELETE],
       integration: adminIntegration,
@@ -393,6 +399,12 @@ export class ApiConstruct extends Construct {
     });
     httpApi.addRoutes({
       path: '/api/admin/students/{email}/unlock',
+      methods: [apigwv2.HttpMethod.POST],
+      integration: adminIntegration,
+      authorizer: adminAuthorizer,
+    });
+    httpApi.addRoutes({
+      path: '/api/admin/students/{email}/reset-quota',
       methods: [apigwv2.HttpMethod.POST],
       integration: adminIntegration,
       authorizer: adminAuthorizer,
