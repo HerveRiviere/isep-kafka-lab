@@ -378,9 +378,35 @@ An event inside Kafka can be modified.
 % --- Section 3 ---
 \section{The lab environment : a fully configured remote desktop}
 
-A Linux desktop accessible with \textbf{Amazon DCV} was configured for each student. Only a web browser like Chrome, Edge or Firefox is needed (you can also optionally use the native Amazon DCV client).
+A Linux desktop accessible with \textbf{Amazon DCV} is provisioned on demand for each student. Only a web browser like Chrome, Edge or Firefox is needed (you can also optionally use the native Amazon DCV client).
 
-Connect to \texttt{https://<YOUR\_INSTANCE\_IP>:8443}. If not yet given, ask the instructor for your IP, username and password.
+\begin{tcolorbox}[
+    enhanced,
+    colback=slateBg,
+    colframe=slateBorder,
+    borderline west={3pt}{0pt}{accentCyan},
+    boxrule=0.5pt,
+    arc=4pt,
+    top=8pt, bottom=8pt, left=10pt, right=10pt,
+    before skip=6pt, after skip=8pt
+]
+\textbf{\color{slateDark}How to launch and open your lab workstation}
+\begin{enumerate}
+    \item Open the \textbf{ISEP Cloud Lab Portal} : \url{https://d2slzkeyxlfjjb.cloudfront.net}
+    \item Sign in with your \textbf{ISEP email address} (\texttt{@isep.fr}) and your \textbf{student number} (plus the lab session code if displayed by the instructor).
+    \item Click \textbf{Start my Kafka lab instance} and wait about \textbf{1 minute} while Ubuntu, Kafka and Amazon DCV boot and pass the healthcheck.
+    \item Once ready, click \textbf{Open} to access your remote desktop directly in one click (your fallback username \texttt{student} and password are also shown on the portal).
+\end{enumerate}
+\end{tcolorbox}
+
+\begin{info}
+\textbf{Instance lifetime \& Post-Lab self-service access :}
+\begin{itemize}
+    \item \textbf{During the lab session :} your AWS EC2 Spot instance runs for up to \textbf{6 hours} and shuts down automatically.
+    \item \textbf{After the lab (self-service period) :} the portal remains open for a few days so you can finish your lab and report, with \textbf{up to 3 sessions of 90 minutes per student} (max \textbf{5 concurrent instances} across the class, and automatic shutdown after \textbf{45 minutes of inactivity}).
+    \item \textbf{Save your lab report locally :} instances are ephemeral and all data on the VM is destroyed on shutdown. Always save your lab report on your own computer before the session ends, and click \textbf{Terminate My Instance} when you are done to free a slot for classmates.
+\end{itemize}
+\end{info}
 
 \begin{warning}
 When opening the session, your browser will display a security warning (\textit{``Your connection is not private''} / \texttt{NET::ERR\_CERT\_AUTHORITY\_INVALID}). You need to accept the \textbf{self-signed SSL certificate} to continue : click \textbf{Advanced} (\textit{Param\`etres avanc\'es}), then \textbf{Proceed to \texttt{<YOUR\_INSTANCE\_IP>} (unsafe)} (\textit{Continuer vers le site ... (dangereux)}).
@@ -472,7 +498,7 @@ Running a single KRaft controller and multiple Kafka brokers on the same server 
 \end{warning}
 
 \subsection{Source code}
-All the Java code used in this lab and all the Ansible code to set up the environment are available on GitHub : \url{https://github.com/HerveRiviere/isep-kafka-lab}
+All the Java code used in this lab, the Ansible playbooks and the AWS CDK student portal are available on GitHub : \url{https://github.com/HerveRiviere/isep-kafka-lab}
 
 % --- Section 4 ---
 \section{Why KRaft (Cluster Metadata \& Controller) ?}
