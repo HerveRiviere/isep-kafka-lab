@@ -410,12 +410,12 @@ export class ApiConstruct extends Construct {
       authorizer: adminAuthorizer,
     });
 
-    // Configure throttling on the default API Gateway stage
+    // Configure throttling on the default API Gateway stage (sized for 45 concurrent students)
     const defaultStage = httpApi.defaultStage?.node.defaultChild as apigwv2.CfnStage | undefined;
     if (defaultStage) {
       defaultStage.defaultRouteSettings = {
-        throttlingRateLimit: 15,
-        throttlingBurstLimit: 30,
+        throttlingRateLimit: 50,
+        throttlingBurstLimit: 100,
       };
     }
   }
