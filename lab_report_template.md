@@ -1,4 +1,11 @@
 # II 3502 - Introduction to Apache Kafka - Lab report
+
+> **Submission guidelines:**
+> - Edit this template with the tool of your choice (VS Code / Markdown, Word, Google Docs, Notion...) and **export as a single PDF** named `LASTNAME_Firstname_Kafka_Lab.pdf` to upload on Moodle.
+> - **Keep all question headings (`Question 0` to `Question 20`) in order** (leave unanswered bonus questions blank or mark as *N/A*).
+> - **Screenshots are optional** — prefer 2 to 5 concise, clear lines per question.
+> - **Paste code snippets as text** rather than screenshots.
+
 ## Student name
 
 
