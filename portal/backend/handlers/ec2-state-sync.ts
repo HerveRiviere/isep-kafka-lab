@@ -2,7 +2,7 @@ import {
   getInstanceById,
   listInstances,
   markInstanceTerminated,
-  updateInstanceRunning,
+  setInstancePublicIp,
 } from '../shared/dynamodb.js';
 import {
   describeInstanceInfo,
@@ -95,8 +95,8 @@ async function handleEc2Event(event: Ec2StateChangeEvent): Promise<void> {
   if (state === 'running') {
     const info = await describeInstanceInfo(instanceId);
     if (info?.publicIp) {
-      await updateInstanceRunning(instanceId, info.publicIp);
-      console.log(`Instance ${instanceId} is RUNNING at ${info.publicIp}`);
+      await setInstancePublicIp(instanceId, info.publicIp, record.authToken);
+      console.log(`Instance ${instanceId} assigned IP ${info.publicIp} (awaiting DCV healthcheck)`);
     }
   } else if (state === 'terminated') {
     console.log(`Instance ${instanceId} transitioned to terminated`);

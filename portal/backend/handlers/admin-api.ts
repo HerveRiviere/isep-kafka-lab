@@ -8,7 +8,7 @@ import {
   listStudents,
   markInstanceTerminated,
   resetStudentLock,
-  updateInstanceRunning,
+  setInstancePublicIp,
   updatePortalConfig,
   upsertStudents,
 } from '../shared/dynamodb.js';
@@ -60,11 +60,10 @@ async function handleListInstances(): Promise<APIGatewayProxyStructuredResultV2>
           await cancelAutoTermination(inst.scheduleName);
           return { ...inst, status: 'TERMINATED' as const };
         }
-        if (info.state === 'running' && info.publicIp) {
-          await updateInstanceRunning(inst.instanceId, info.publicIp, inst.authToken);
+        if (info.state === 'running' && info.publicIp && !inst.publicIp) {
+          await setInstancePublicIp(inst.instanceId, info.publicIp, inst.authToken);
           return {
             ...inst,
-            status: 'RUNNING' as const,
             publicIp: info.publicIp,
             dcvUrl: buildDcvUrl(info.publicIp, inst.authToken),
           };

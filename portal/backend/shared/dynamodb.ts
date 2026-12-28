@@ -469,6 +469,39 @@ export async function finalizeInstanceCreation(
   );
 }
 
+export async function setInstancePublicIp(
+  instanceId: string,
+  publicIp: string,
+  authToken?: string,
+): Promise<void> {
+  const effectiveToken = authToken ?? (await getInstanceById(instanceId))?.authToken;
+  const dcvUrl = effectiveToken
+    ? `https://${publicIp}:8443/?authToken=${effectiveToken}#lab`
+    : `https://${publicIp}:8443`;
+  try {
+    await docClient.send(
+      new UpdateCommand({
+        TableName: tableName(),
+        Key: { PK: `INSTANCE#${instanceId}`, SK: 'META' },
+        UpdateExpression: 'SET publicIp = :ip, dcvUrl = :url',
+        ConditionExpression: 'attribute_exists(PK) AND (#st = :prov OR #st = :running)',
+        ExpressionAttributeNames: { '#st': 'status' },
+        ExpressionAttributeValues: {
+          ':running': 'RUNNING',
+          ':prov': 'PROVISIONING',
+          ':ip': publicIp,
+          ':url': dcvUrl,
+        },
+      }),
+    );
+  } catch (err: unknown) {
+    const e = err as { name?: string };
+    if (e.name !== 'ConditionalCheckFailedException') {
+      throw err;
+    }
+  }
+}
+
 export async function updateInstanceRunning(
   instanceId: string,
   publicIp: string,

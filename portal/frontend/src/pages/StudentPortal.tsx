@@ -95,14 +95,18 @@ export function StudentPortal() {
     };
   }, [token]);
 
+  // Poll every 5s while provisioning or waiting for readiness healthcheck
   useEffect(() => {
     if (!token || !instance) return;
-    if (instance.status !== 'PROVISIONING' && instance.publicIp) return;
+    if (instance.status === 'RUNNING' && instance.dcvUrl) return;
 
     const timer = setInterval(async () => {
       try {
         const res = await studentGetInstance(token);
         setInstance(res.instance);
+        if (res.instance?.status === 'RUNNING') {
+          setInfoMsg(null);
+        }
       } catch {
         // Retry on next tick
       }
@@ -157,9 +161,7 @@ export function StudentPortal() {
     try {
       const res = await studentLaunchInstance(token);
       setInstance(res.instance);
-      setInfoMsg(
-        'Spot instance is starting. Your Amazon DCV connection URL will appear as soon as the public IP is ready (about 30 to 60 seconds).',
-      );
+      setInfoMsg(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to start instance.');
     } finally {
@@ -332,13 +334,67 @@ export function StudentPortal() {
                 </button>
               )}
             </div>
+          ) : instance.status === 'PROVISIONING' || !instance.dcvUrl || !instance.username || !instance.password ? (
+            (() => {
+              const elapsedSec = Math.max(
+                0,
+                Math.floor((nowMs - Date.parse(instance.createdAt)) / 1000),
+              );
+              const remainingWarmup = Math.max(0, 60 - elapsedSec);
+              const progressPct = Math.min(95, Math.max(8, Math.round((elapsedSec / 65) * 100)));
+              return (
+                <div>
+                  <div className="row space-between" style={{ marginBottom: 14 }}>
+                    <span className={statusBadgeClass(instance.status)}>
+                      <Loader2 size={14} className="spin" />
+                      {statusLabel(instance.status)}
+                    </span>
+                    <span className="cred-label mono">{instance.instanceId}</span>
+                  </div>
+
+                  <div className="cred-box" style={{ textAlign: 'center', padding: '24px 18px' }}>
+                    <Loader2 size={32} className="spin" style={{ color: '#60a5fa' }} />
+                    <h3 style={{ margin: '12px 0 6px', fontSize: '1.05rem' }}>
+                      Preparing your Kafka lab workstation...
+                    </h3>
+                    <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--muted)' }}>
+                      {remainingWarmup > 0
+                        ? `Booting Ubuntu, Kafka & Amazon DCV (~${remainingWarmup}s remaining before healthcheck)...`
+                        : 'Running Amazon DCV healthcheck on port 8443...'}
+                    </p>
+                    <div className="progress-track">
+                      <div className="progress-fill" style={{ width: `${progressPct}%` }} />
+                    </div>
+                    <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--muted)' }}>
+                      Your connection link and credentials will appear automatically once the server responds healthy.
+                    </p>
+                  </div>
+
+                  <div className="row space-between" style={{ marginTop: 14 }}>
+                    <button
+                      className="btn btn-secondary btn-sm"
+                      onClick={handleRefresh}
+                      disabled={loading}
+                    >
+                      <RefreshCw size={15} />
+                      Refresh
+                    </button>
+                    <button
+                      className="btn btn-danger btn-sm"
+                      onClick={handleStop}
+                      disabled={loading}
+                    >
+                      <Power size={15} />
+                      Cancel / Terminate
+                    </button>
+                  </div>
+                </div>
+              );
+            })()
           ) : (
             <div>
               <div className="row space-between" style={{ marginBottom: 14 }}>
                 <span className={statusBadgeClass(instance.status)}>
-                  {instance.status === 'PROVISIONING' ? (
-                    <Loader2 size={14} className="spin" />
-                  ) : null}
                   {statusLabel(instance.status)}
                 </span>
                 <span className="badge badge-gray">
@@ -352,34 +408,28 @@ export function StudentPortal() {
                   <div>
                     <div className="cred-label">Amazon DCV URL (port 8443)</div>
                     <div className="cred-value">
-                      {instance.dcvUrl ? (
-                        <a href={instance.dcvUrl} target="_blank" rel="noreferrer">
-                          {instance.dcvUrl}
-                        </a>
-                      ) : (
-                        'Assigning public IP address...'
-                      )}
+                      <a href={instance.dcvUrl} target="_blank" rel="noreferrer">
+                        {instance.dcvUrl}
+                      </a>
                     </div>
                   </div>
-                  {instance.dcvUrl && (
-                    <div className="row">
-                      <a
-                        className="btn btn-primary btn-sm"
-                        href={instance.dcvUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        <ExternalLink size={14} />
-                        Open
-                      </a>
-                      <button
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => copyToClipboard('url', instance.dcvUrl!)}
-                      >
-                        {copiedKey === 'url' ? <Check size={14} /> : <Copy size={14} />}
-                      </button>
-                    </div>
-                  )}
+                  <div className="row">
+                    <a
+                      className="btn btn-primary btn-sm"
+                      href={instance.dcvUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <ExternalLink size={14} />
+                      Open
+                    </a>
+                    <button
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => copyToClipboard('url', instance.dcvUrl!)}
+                    >
+                      {copiedKey === 'url' ? <Check size={14} /> : <Copy size={14} />}
+                    </button>
+                  </div>
                 </div>
 
                 <div className="cred-row">
@@ -389,7 +439,7 @@ export function StudentPortal() {
                   </div>
                   <button
                     className="btn btn-secondary btn-sm"
-                    onClick={() => copyToClipboard('user', instance.username)}
+                    onClick={() => copyToClipboard('user', instance.username!)}
                   >
                     {copiedKey === 'user' ? <Check size={14} /> : <Copy size={14} />}
                     {copiedKey === 'user' ? 'Copied' : 'Copy'}
@@ -412,7 +462,7 @@ export function StudentPortal() {
                     </button>
                     <button
                       className="btn btn-secondary btn-sm"
-                      onClick={() => copyToClipboard('pass', instance.password)}
+                      onClick={() => copyToClipboard('pass', instance.password!)}
                     >
                       {copiedKey === 'pass' ? <Check size={14} /> : <Copy size={14} />}
                       {copiedKey === 'pass' ? 'Copied' : 'Copy'}
@@ -430,7 +480,7 @@ export function StudentPortal() {
               </div>
 
               <div className="alert alert-info" style={{ fontSize: '0.82rem' }}>
-                On first boot, allow 30 to 60 seconds for Ubuntu and Amazon DCV to initialize. If your browser displays a self-signed HTTPS certificate warning, click Advanced and proceed.
+                Your workstation passed the Amazon DCV healthcheck and is ready. If your browser displays a self-signed HTTPS certificate warning, click Advanced and proceed.
               </div>
 
               <div className="row space-between">

@@ -11,18 +11,21 @@ export type InstanceStatus =
 export interface StudentInstance {
   instanceId: string;
   status: InstanceStatus;
+  ready?: boolean;
   publicIp: string | null;
   dcvUrl: string | null;
-  username: string;
-  password: string;
+  username: string | null;
+  password: string | null;
   instanceType: string;
   availabilityZone: string;
   createdAt: string;
   expiresAt: string;
 }
 
-export interface AdminInstance extends StudentInstance {
+export interface AdminInstance extends Omit<StudentInstance, 'username' | 'password'> {
   email: string;
+  username: string;
+  password: string;
   terminatedAt?: string | null;
 }
 

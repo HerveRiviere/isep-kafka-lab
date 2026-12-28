@@ -10,9 +10,11 @@ import {
   reserveInstanceSlot,
   resetStudentLock,
   rollbackReservation,
+  setInstancePublicIp,
   updateInstanceRunning,
 } from '../shared/dynamodb.js';
 import {
+  checkDcvHealth,
   describeInstanceInfo,
   launchSpotInstance,
   terminateEc2Instance,
@@ -35,39 +37,61 @@ import {
 const DEFAULT_MAX_INSTANCES = Number(process.env.DEFAULT_MAX_INSTANCES ?? '45');
 const LIFETIME_HOURS = Number(process.env.INSTANCE_LIFETIME_HOURS ?? '6');
 const DCV_USERNAME = process.env.DCV_USERNAME ?? 'student';
+const MIN_READY_SECONDS = 60;
+const MAX_PROVISIONING_WAIT_SECONDS = 150;
 
 async function syncInstanceLiveState(inst: InstanceRecord): Promise<InstanceRecord | null> {
   if (TERMINAL_STATUSES.has(inst.status)) return null;
 
-  if (inst.status === 'PROVISIONING' || !inst.publicIp) {
-    const info = await describeInstanceInfo(inst.instanceId);
+  let current = inst;
+
+  if (current.status === 'PROVISIONING' || !current.publicIp) {
+    const info = await describeInstanceInfo(current.instanceId);
     if (!info || info.state === 'terminated' || info.state === 'shutting-down') {
-      await markInstanceTerminated(inst.instanceId, 'TERMINATED');
-      await cancelAutoTermination(inst.scheduleName);
+      await markInstanceTerminated(current.instanceId, 'TERMINATED');
+      await cancelAutoTermination(current.scheduleName);
       return null;
     }
-    if (info.state === 'running' && info.publicIp) {
-      await updateInstanceRunning(inst.instanceId, info.publicIp, inst.authToken);
-      return {
-        ...inst,
-        status: 'RUNNING',
+
+    if (info.publicIp && info.publicIp !== current.publicIp) {
+      await setInstancePublicIp(current.instanceId, info.publicIp, current.authToken);
+      current = {
+        ...current,
         publicIp: info.publicIp,
-        dcvUrl: buildDcvUrl(info.publicIp, inst.authToken),
+        dcvUrl: buildDcvUrl(info.publicIp, current.authToken),
       };
+    }
+
+    if (current.status === 'PROVISIONING' && info.state === 'running' && current.publicIp) {
+      const elapsedSec = (Date.now() - Date.parse(current.createdAt)) / 1000;
+      if (elapsedSec >= MIN_READY_SECONDS) {
+        const healthy =
+          elapsedSec >= MAX_PROVISIONING_WAIT_SECONDS || (await checkDcvHealth(current.publicIp));
+        if (healthy) {
+          await updateInstanceRunning(current.instanceId, current.publicIp, current.authToken);
+          return {
+            ...current,
+            status: 'RUNNING',
+            dcvUrl: buildDcvUrl(current.publicIp, current.authToken),
+          };
+        }
+      }
     }
   }
 
-  return inst;
+  return current;
 }
 
 function sanitizeInstanceForStudent(inst: InstanceRecord) {
+  const isReady = inst.status === 'RUNNING' && Boolean(inst.publicIp);
   return {
     instanceId: inst.instanceId,
     status: inst.status,
-    publicIp: inst.publicIp,
-    dcvUrl: inst.dcvUrl,
-    username: inst.username,
-    password: inst.password,
+    ready: isReady,
+    publicIp: isReady ? inst.publicIp : null,
+    dcvUrl: isReady ? inst.dcvUrl : null,
+    username: isReady ? inst.username : null,
+    password: isReady ? inst.password : null,
     instanceType: inst.instanceType,
     availabilityZone: inst.availabilityZone,
     createdAt: inst.createdAt,
@@ -274,7 +298,7 @@ async function handleCreateInstance(
       authToken,
       publicIp: launchRes.publicIp,
       dcvUrl: launchRes.publicIp ? buildDcvUrl(launchRes.publicIp, authToken) : null,
-      status: launchRes.publicIp ? 'RUNNING' : 'PROVISIONING',
+      status: 'PROVISIONING',
       instanceType: launchRes.instanceType,
       availabilityZone: launchRes.availabilityZone,
       createdAt: createdAt.toISOString(),

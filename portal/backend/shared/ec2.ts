@@ -1,3 +1,4 @@
+import https from 'node:https';
 import {
   DescribeInstancesCommand,
   EC2Client,
@@ -259,6 +260,33 @@ export async function describeInstanceInfo(instanceId: string): Promise<{
     }
     throw err;
   }
+}
+
+export async function checkDcvHealth(publicIp: string, timeoutMs = 2500): Promise<boolean> {
+  return new Promise((resolve) => {
+    const req = https.request(
+      {
+        host: publicIp,
+        port: 8443,
+        path: '/',
+        method: 'GET',
+        rejectUnauthorized: false,
+        timeout: timeoutMs,
+      },
+      (res) => {
+        res.resume();
+        resolve((res.statusCode ?? 500) < 500);
+      },
+    );
+    req.on('timeout', () => {
+      req.destroy();
+      resolve(false);
+    });
+    req.on('error', () => {
+      resolve(false);
+    });
+    req.end();
+  });
 }
 
 export async function terminateEc2Instance(instanceId: string): Promise<void> {
