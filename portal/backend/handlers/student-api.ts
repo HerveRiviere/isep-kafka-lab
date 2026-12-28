@@ -22,6 +22,7 @@ import { cancelAutoTermination, scheduleAutoTermination } from '../shared/schedu
 import { getSigningSecret } from '../shared/secrets.js';
 import { TERMINAL_STATUSES, type InstanceRecord } from '../shared/types.js';
 import {
+  buildDcvUrl,
   constantTimeStringEquals,
   generateStudentCredentials,
   isAllowedEmail,
@@ -46,12 +47,12 @@ async function syncInstanceLiveState(inst: InstanceRecord): Promise<InstanceReco
       return null;
     }
     if (info.state === 'running' && info.publicIp) {
-      await updateInstanceRunning(inst.instanceId, info.publicIp);
+      await updateInstanceRunning(inst.instanceId, info.publicIp, inst.authToken);
       return {
         ...inst,
         status: 'RUNNING',
         publicIp: info.publicIp,
-        dcvUrl: `https://${info.publicIp}:8443`,
+        dcvUrl: buildDcvUrl(info.publicIp, inst.authToken),
       };
     }
   }
@@ -246,7 +247,7 @@ async function handleCreateInstance(
     });
   }
 
-  const { username, password } = generateStudentCredentials(DCV_USERNAME);
+  const { username, password, authToken } = generateStudentCredentials(DCV_USERNAME);
   const createdAt = new Date();
   const expiresAt = new Date(createdAt.getTime() + LIFETIME_HOURS * 3600 * 1000);
 
@@ -258,6 +259,7 @@ async function handleCreateInstance(
       email: auth.email,
       username,
       password,
+      authToken,
       expiresAtIso: expiresAt.toISOString(),
     });
     launchedInstanceId = launchRes.instanceId;
@@ -269,8 +271,9 @@ async function handleCreateInstance(
       email: auth.email,
       username,
       password,
+      authToken,
       publicIp: launchRes.publicIp,
-      dcvUrl: launchRes.publicIp ? `https://${launchRes.publicIp}:8443` : null,
+      dcvUrl: launchRes.publicIp ? buildDcvUrl(launchRes.publicIp, authToken) : null,
       status: launchRes.publicIp ? 'RUNNING' : 'PROVISIONING',
       instanceType: launchRes.instanceType,
       availabilityZone: launchRes.availabilityZone,

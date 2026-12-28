@@ -35,6 +35,7 @@ export interface InstanceRecord {
   email: string;
   username: string;
   password: string;
+  authToken?: string;
   publicIp: string | null;
   dcvUrl: string | null;
   status: InstanceStatus;

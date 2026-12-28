@@ -17,7 +17,7 @@ import { jsonResponse, parseJsonBody } from '../shared/http.js';
 import { cancelAutoTermination } from '../shared/scheduler.js';
 import { getSigningSecret } from '../shared/secrets.js';
 import { TERMINAL_STATUSES } from '../shared/types.js';
-import { isAllowedEmail, normalizeEmail, parseStudentsCsv } from '../shared/validation.js';
+import { buildDcvUrl, isAllowedEmail, normalizeEmail, parseStudentsCsv } from '../shared/validation.js';
 
 const DEFAULT_MAX_INSTANCES = Number(process.env.DEFAULT_MAX_INSTANCES ?? '45');
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL ?? '').trim().toLowerCase();
@@ -61,12 +61,12 @@ async function handleListInstances(): Promise<APIGatewayProxyStructuredResultV2>
           return { ...inst, status: 'TERMINATED' as const };
         }
         if (info.state === 'running' && info.publicIp) {
-          await updateInstanceRunning(inst.instanceId, info.publicIp);
+          await updateInstanceRunning(inst.instanceId, info.publicIp, inst.authToken);
           return {
             ...inst,
             status: 'RUNNING' as const,
             publicIp: info.publicIp,
-            dcvUrl: `https://${info.publicIp}:8443`,
+            dcvUrl: buildDcvUrl(info.publicIp, inst.authToken),
           };
         }
       }

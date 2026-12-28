@@ -321,6 +321,7 @@ function mapItemToInstance(item: Record<string, unknown>): InstanceRecord {
     email: String(item.email),
     username: String(item.username),
     password: String(item.password),
+    authToken: typeof item.authToken === 'string' ? item.authToken : undefined,
     publicIp: typeof item.publicIp === 'string' ? item.publicIp : null,
     dcvUrl: typeof item.dcvUrl === 'string' ? item.dcvUrl : null,
     status: String(item.status) as InstanceStatus,
@@ -471,8 +472,12 @@ export async function finalizeInstanceCreation(
 export async function updateInstanceRunning(
   instanceId: string,
   publicIp: string,
+  authToken?: string,
 ): Promise<void> {
-  const dcvUrl = `https://${publicIp}:8443`;
+  const effectiveToken = authToken ?? (await getInstanceById(instanceId))?.authToken;
+  const dcvUrl = effectiveToken
+    ? `https://${publicIp}:8443/?authToken=${effectiveToken}#lab`
+    : `https://${publicIp}:8443`;
   try {
     await docClient.send(
       new UpdateCommand({

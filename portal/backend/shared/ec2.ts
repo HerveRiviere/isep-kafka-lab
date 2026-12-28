@@ -11,17 +11,21 @@ const ec2Client = new EC2Client({});
 export interface UserDataParams {
   username: string;
   password: string;
+  authToken: string;
   lifetimeHours: number;
 }
 
 /**
  * Generates an Ubuntu cloud-init script tailored for the pre-configured Amazon DCV AMI:
  * 1. Ensures the DCV user (default: "student") exists and updates its password via chpasswd.
- * 2. Schedules an OS-level poweroff fallback at lifetimeHours * 60 minutes.
- * 3. Scrubs cloud-init user-data caches so credentials do not remain on disk.
+ * 2. Configures a local-only (127.0.0.1:8444) Amazon DCV external auth-token-verifier so
+ *    students can connect in 1 click via https://<IP>:8443/?authToken=<TOKEN>.
+ * 3. Schedules an OS-level poweroff fallback at lifetimeHours * 60 minutes.
+ * 4. Scrubs cloud-init user-data caches so credentials do not remain on disk.
  */
 export function buildUbuntuDcvUserData(params: UserDataParams): string {
   const passwordB64 = Buffer.from(params.password, 'utf8').toString('base64');
+  const tokenB64 = Buffer.from(params.authToken, 'utf8').toString('base64');
   const shutdownMinutes = Math.max(1, Math.round(params.lifetimeHours * 60));
 
   const script = `#!/bin/bash
@@ -29,19 +33,99 @@ set -euo pipefail
 
 DCV_USER="${params.username}"
 DCV_PASS="$(echo '${passwordB64}' | base64 -d)"
+DCV_TOKEN="$(echo '${tokenB64}' | base64 -d)"
 
 # 1. Ensure user exists and set per-session password via chpasswd
 id -u "$DCV_USER" >/dev/null 2>&1 || useradd -m -s /bin/bash "$DCV_USER"
 printf '%s:%s\\n' "$DCV_USER" "$DCV_PASS" | chpasswd
 unset DCV_PASS
 
-# 2. Ensure Amazon DCV service is active
-systemctl is-active --quiet dcvserver || systemctl start dcvserver || true
+# 2. Install local-only Amazon DCV auth-token-verifier (127.0.0.1:8444) for 1-click browser login
+printf '%s' "$DCV_TOKEN" > /etc/dcv-auth-token
+chmod 600 /etc/dcv-auth-token
+unset DCV_TOKEN
 
-# 3. OS-level 6h safety shutdown (paired with InstanceInitiatedShutdownBehavior=terminate)
+cat <<'PYEOF' > /usr/local/bin/dcv-token-verifier.py
+#!/usr/bin/env python3
+import hmac
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+TOKEN_FILE = "/etc/dcv-auth-token"
+DCV_USER = "${params.username}"
+
+with open(TOKEN_FILE, "r", encoding="utf-8") as f:
+    EXPECTED_TOKEN = f.read().strip()
+
+class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length", "0"))
+        body = self.rfile.read(length).decode("utf-8", errors="ignore")
+        params = urllib.parse.parse_qs(body)
+        token = params.get("authenticationToken", [""])[0]
+        if EXPECTED_TOKEN and hmac.compare_digest(token, EXPECTED_TOKEN):
+            resp = f'<auth result="yes"><username>{DCV_USER}</username></auth>'.encode("utf-8")
+        else:
+            resp = b'<auth result="no"><message>Invalid token</message></auth>'
+        self.send_response(200)
+        self.send_header("Content-Type", "application/xml")
+        self.send_header("Content-Length", str(len(resp)))
+        self.end_headers()
+        self.wfile.write(resp)
+
+    def log_message(self, format, *args):
+        return
+
+if __name__ == "__main__":
+    HTTPServer(("127.0.0.1", 8444), Handler).serve_forever()
+PYEOF
+chmod 700 /usr/local/bin/dcv-token-verifier.py
+
+cat <<'SVCEOF' > /etc/systemd/system/dcv-token-verifier.service
+[Unit]
+Description=Local Amazon DCV Auth Token Verifier
+Before=dcvserver.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/bin/dcv-token-verifier.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
+SVCEOF
+
+systemctl daemon-reload
+systemctl enable --now dcv-token-verifier.service
+
+# 3. Wire auth-token-verifier in /etc/dcv/dcv.conf under [security] and restart dcvserver
+python3 - <<'CFGPY'
+import pathlib, re
+
+conf_path = pathlib.Path("/etc/dcv/dcv.conf")
+text = conf_path.read_text(encoding="utf-8") if conf_path.exists() else ""
+line = 'auth-token-verifier="http://127.0.0.1:8444"'
+
+# Remove existing commented or active auth-token-verifier lines
+text = re.sub(r'^[#;\\s]*auth-token-verifier\\s*=.*$', '', text, flags=re.MULTILINE)
+
+if re.search(r'^\\[security\\]', text, flags=re.MULTILINE):
+    text = re.sub(r'^(\\[security\\]\\s*)$', r'\\1\\n' + line, text, count=1, flags=re.MULTILINE)
+else:
+    text = text.rstrip() + "\\n\\n[security]\\n" + line + "\\n"
+
+conf_path.write_text(text, encoding="utf-8")
+CFGPY
+
+systemctl restart dcvserver || systemctl start dcvserver || true
+sleep 3
+dcv list-sessions 2>/dev/null | grep -q "Session: 'lab'" || /usr/local/bin/dcv-start-session || true
+
+# 4. OS-level 6h safety shutdown (paired with InstanceInitiatedShutdownBehavior=terminate)
 shutdown -h +${shutdownMinutes} "ISEP portal automatic shutdown" || true
 
-# 4. Scrub user-data cache from cloud-init directory
+# 5. Scrub user-data cache from cloud-init directory
 rm -f /var/lib/cloud/instance/user-data.txt /var/lib/cloud/instance/user-data.txt.i /var/lib/cloud/instances/*/user-data.txt* 2>/dev/null || true
 `;
 
@@ -52,6 +136,7 @@ export interface LaunchSpotParams {
   email: string;
   username: string;
   password: string;
+  authToken: string;
   expiresAtIso: string;
 }
 
@@ -85,6 +170,7 @@ export async function launchSpotInstance(params: LaunchSpotParams): Promise<Laun
   const userDataB64 = buildUbuntuDcvUserData({
     username: params.username,
     password: params.password,
+    authToken: params.authToken,
     lifetimeHours,
   });
 

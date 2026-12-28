@@ -65,10 +65,18 @@ export function generateStrongPassword(length = 16): string {
 export function generateStudentCredentials(username = 'student'): {
   username: string;
   password: string;
+  authToken: string;
 } {
   const safeUser = username.trim().replace(/[^a-zA-Z0-9._-]/g, '') || 'student';
   const password = generateStrongPassword(16);
-  return { username: safeUser, password };
+  const authToken = crypto.randomBytes(16).toString('hex');
+  return { username: safeUser, password, authToken };
+}
+
+export function buildDcvUrl(publicIp: string, authToken?: string, sessionName = 'lab'): string {
+  return authToken
+    ? `https://${publicIp}:8443/?authToken=${authToken}#${sessionName}`
+    : `https://${publicIp}:8443`;
 }
 
 function base64UrlEncode(input: Buffer | string): string {
