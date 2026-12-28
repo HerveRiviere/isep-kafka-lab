@@ -1,6 +1,8 @@
 # ISEP Cloud Lab - Amazon DCV Spot Portal
 
-Serverless AWS portal (CDK v2 TypeScript) allowing whitelisted ISEP students to launch on-demand **Ubuntu EC2 Spot** workstations running **Amazon DCV** with guaranteed **6-hour auto-termination**, plus an instructor-only **Admin Console** protected by **Amazon Cognito + MFA**.
+Serverless AWS portal (CDK v2 TypeScript) allowing whitelisted ISEP students to launch on-demand **Ubuntu EC2 Spot** workstations running **Amazon DCV** with guaranteed auto-termination (Lab & Post-Lab modes), plus an instructor-only **Admin Console** protected by **Amazon Cognito + MFA**.
+
+For the full technical specification, data model, security model, and operational runbook, see [DESIGN.md](./DESIGN.md).
 
 ## Architecture
 
