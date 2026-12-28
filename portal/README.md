@@ -77,7 +77,7 @@ flowchart TB
 
 Edit `lib/config.ts` or override via CDK context (`-c`) / environment variables:
 
-- `amiId` (`AMI_ID`): Custom Ubuntu Amazon DCV AMI ID in `eu-west-3` (default `ami-0f583a097b4dfa104`)
+- `amiId` (`AMI_ID`): Custom Ubuntu Amazon DCV AMI ID in `eu-west-3` (default `ami-055d6ce4247a0205b`)
 - `instanceType` (`INSTANCE_TYPE`): Spot instance type (default `t3.medium`)
 - `dcvUsername` (`DCV_USERNAME`): OS user whose password is set via `chpasswd` at boot (default `student`)
 - `defaultMaxInstances` (`DEFAULT_MAX_INSTANCES`): Global concurrent cap (default `45`)

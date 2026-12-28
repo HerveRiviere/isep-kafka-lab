@@ -34,7 +34,7 @@ export interface PortalConfig {
  */
 export const DEFAULT_PORTAL_CONFIG: PortalConfig = {
   region: 'eu-west-3',
-  amiId: 'ami-0f583a097b4dfa104', // isep-kafka-lab-ubuntu2404-kafka44-dcv-20261205
+  amiId: 'ami-055d6ce4247a0205b', // isep-kafka-lab-ubuntu2404-kafka44-dcv-20261228
   instanceType: 't3.medium',
   fallbackInstanceTypes: ['t3a.medium'],
   rootVolumeSizeGb: 20,
