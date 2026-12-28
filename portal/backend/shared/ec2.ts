@@ -205,7 +205,7 @@ export async function launchSpotInstance(params: LaunchSpotParams): Promise<Laun
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
-  const primaryType = process.env.INSTANCE_TYPE ?? 't3.medium';
+  const primaryType = process.env.INSTANCE_TYPE ?? 't3.large';
   const fallbackTypes = (process.env.FALLBACK_INSTANCE_TYPES ?? '')
     .split(',')
     .map((s) => s.trim())

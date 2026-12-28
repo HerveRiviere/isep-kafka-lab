@@ -35,8 +35,8 @@ export interface PortalConfig {
 export const DEFAULT_PORTAL_CONFIG: PortalConfig = {
   region: 'eu-west-3',
   amiId: 'ami-055d6ce4247a0205b', // isep-kafka-lab-ubuntu2404-kafka44-dcv-20261228
-  instanceType: 't3.medium',
-  fallbackInstanceTypes: ['t3a.medium'],
+  instanceType: 't3.large',
+  fallbackInstanceTypes: ['t3a.large'],
   rootVolumeSizeGb: 20,
   dcvUsername: 'student',
   defaultMaxInstances: 45,
