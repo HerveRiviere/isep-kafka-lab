@@ -86,6 +86,13 @@ export class IsepDcvPortalStack extends Stack {
       value: api.table.tableName,
     });
 
+    new CfnOutput(this, 'PortalLockState', {
+      description: 'Infrastructure EC2 launch lock state',
+      value: config.locked
+        ? 'LOCKED (ec2:RunInstances removed, POST /api/student/instance removed, student Lambda concurrency = 0)'
+        : 'UNLOCKED (EC2 Spot launches enabled)',
+    });
+
     new CfnOutput(this, 'CreateAdminUserCommand', {
       description: 'Run once after deploy to create your single admin account',
       value: `aws cognito-idp admin-create-user --region ${config.region} --user-pool-id ${auth.userPool.userPoolId} --username ${config.adminEmail} --user-attributes Name=email,Value=${config.adminEmail} Name=email_verified,Value=true && aws cognito-idp admin-add-user-to-group --region ${config.region} --user-pool-id ${auth.userPool.userPoolId} --username ${config.adminEmail} --group-name Admins`,

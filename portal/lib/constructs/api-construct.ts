@@ -124,7 +124,7 @@ export class ApiConstruct extends Construct {
     });
     this.lifecycleFn.grantInvoke(schedulerExecutionRole);
 
-    // 2. Student Portal Lambda
+    // 2. Student Portal Lambda (when config.locked=true, concurrency is forced to 0 at AWS level)
     this.studentApiFn = new NodejsFunction(this, 'StudentApiFn', {
       functionName: `${config.projectName}-student-api`,
       runtime: lambda.Runtime.NODEJS_22_X,
@@ -133,6 +133,7 @@ export class ApiConstruct extends Construct {
       handler: 'handler',
       timeout: Duration.seconds(30),
       memorySize: 256,
+      reservedConcurrentExecutions: config.locked ? 0 : undefined,
       logGroup: studentLogGroup,
       bundling: commonBundling,
       environment: {
@@ -185,44 +186,46 @@ export class ApiConstruct extends Construct {
       resourceName: `${scheduleGroupName}/*`,
     });
 
-    // Student Lambda EC2 + Scheduler permissions
-    this.studentApiFn.addToRolePolicy(
-      new iam.PolicyStatement({
-        sid: 'LaunchAndManageStudentSpotInstances',
-        actions: [
-          'ec2:RunInstances',
-          'ec2:CreateTags',
-          'ec2:DescribeInstances',
-          'ec2:DescribeLaunchTemplates',
-          'ec2:DescribeLaunchTemplateVersions',
-        ],
-        resources: ['*'],
-      }),
-    );
-    this.studentApiFn.addToRolePolicy(
-      new iam.PolicyStatement({
-        sid: 'TerminateOnlyPortalManagedInstances',
-        actions: ['ec2:TerminateInstances'],
-        resources: ['*'],
-        conditions: {
-          StringEquals: { 'aws:ResourceTag/PortalManaged': 'true' },
-        },
-      }),
-    );
-    this.studentApiFn.addToRolePolicy(
-      new iam.PolicyStatement({
-        sid: 'PassOnlyStudentInstanceAndSchedulerRoles',
-        actions: ['iam:PassRole'],
-        resources: [compute.instanceRole.roleArn, schedulerExecutionRole.roleArn],
-      }),
-    );
-    this.studentApiFn.addToRolePolicy(
-      new iam.PolicyStatement({
-        sid: 'CreateAndDeleteTerminationSchedules',
-        actions: ['scheduler:CreateSchedule', 'scheduler:DeleteSchedule'],
-        resources: [scheduleArnPattern],
-      }),
-    );
+    // Student Lambda EC2 + Scheduler permissions (completely omitted when config.locked=true)
+    if (!config.locked) {
+      this.studentApiFn.addToRolePolicy(
+        new iam.PolicyStatement({
+          sid: 'LaunchAndManageStudentSpotInstances',
+          actions: [
+            'ec2:RunInstances',
+            'ec2:CreateTags',
+            'ec2:DescribeInstances',
+            'ec2:DescribeLaunchTemplates',
+            'ec2:DescribeLaunchTemplateVersions',
+          ],
+          resources: ['*'],
+        }),
+      );
+      this.studentApiFn.addToRolePolicy(
+        new iam.PolicyStatement({
+          sid: 'TerminateOnlyPortalManagedInstances',
+          actions: ['ec2:TerminateInstances'],
+          resources: ['*'],
+          conditions: {
+            StringEquals: { 'aws:ResourceTag/PortalManaged': 'true' },
+          },
+        }),
+      );
+      this.studentApiFn.addToRolePolicy(
+        new iam.PolicyStatement({
+          sid: 'PassOnlyStudentInstanceAndSchedulerRoles',
+          actions: ['iam:PassRole'],
+          resources: [compute.instanceRole.roleArn, schedulerExecutionRole.roleArn],
+        }),
+      );
+      this.studentApiFn.addToRolePolicy(
+        new iam.PolicyStatement({
+          sid: 'CreateAndDeleteTerminationSchedules',
+          actions: ['scheduler:CreateSchedule', 'scheduler:DeleteSchedule'],
+          resources: [scheduleArnPattern],
+        }),
+      );
+    }
 
     // Admin Lambda EC2 + Scheduler permissions
     this.adminApiFn.addToRolePolicy(
@@ -326,7 +329,7 @@ export class ApiConstruct extends Construct {
       jwtAudience: [auth.userPoolClient.userPoolClientId],
     });
 
-    // Public + Student HMAC-authenticated routes
+    // Public + Student HMAC-authenticated routes (POST /instance removed when locked)
     httpApi.addRoutes({
       path: '/api/student/portal-status',
       methods: [apigwv2.HttpMethod.GET],
@@ -339,7 +342,9 @@ export class ApiConstruct extends Construct {
     });
     httpApi.addRoutes({
       path: '/api/student/instance',
-      methods: [apigwv2.HttpMethod.GET, apigwv2.HttpMethod.POST, apigwv2.HttpMethod.DELETE],
+      methods: config.locked
+        ? [apigwv2.HttpMethod.GET, apigwv2.HttpMethod.DELETE]
+        : [apigwv2.HttpMethod.GET, apigwv2.HttpMethod.POST, apigwv2.HttpMethod.DELETE],
       integration: studentIntegration,
     });
 

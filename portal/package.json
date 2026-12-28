@@ -12,6 +12,8 @@
     "synth": "npm run build:frontend && cdk synth --strict",
     "diff": "npm run build:frontend && cdk diff",
     "deploy": "npm run build:frontend && cdk deploy",
+    "lock": "cdk deploy -c locked=true --require-approval never",
+    "unlock": "cdk deploy -c locked=false --require-approval never",
     "seed:test": "npx tsx scripts/seed-test-students.ts"
   },
   "dependencies": {

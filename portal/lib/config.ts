@@ -23,6 +23,8 @@ export interface PortalConfig {
   readonly cognitoDomainPrefix: string;
   /** Prefix used for AWS resource naming */
   readonly projectName: string;
+  /** Infrastructure hard lock: removes ec2:RunInstances IAM rights, POST /instance route, and sets student Lambda concurrency to 0 */
+  readonly locked: boolean;
 }
 
 /**
@@ -43,6 +45,7 @@ export const DEFAULT_PORTAL_CONFIG: PortalConfig = {
   allowedDomain: 'isep.fr',
   cognitoDomainPrefix: 'isep-dcv-portal-612742012500',
   projectName: 'isep-dcv-portal',
+  locked: false,
 };
 
 export function resolvePortalConfig(
@@ -73,6 +76,9 @@ export function resolvePortalConfig(
     .map((s) => s.trim())
     .filter(Boolean);
 
+  const lockedRaw = str('locked', 'PORTAL_LOCKED', String(DEFAULT_PORTAL_CONFIG.locked));
+  const locked = ['true', '1', 'yes'].includes(lockedRaw.toLowerCase());
+
   return {
     region: str('region', 'AWS_REGION', DEFAULT_PORTAL_CONFIG.region),
     amiId: str('amiId', 'AMI_ID', DEFAULT_PORTAL_CONFIG.amiId),
@@ -94,5 +100,6 @@ export function resolvePortalConfig(
       DEFAULT_PORTAL_CONFIG.cognitoDomainPrefix,
     ),
     projectName: str('projectName', 'PROJECT_NAME', DEFAULT_PORTAL_CONFIG.projectName),
+    locked,
   };
 }

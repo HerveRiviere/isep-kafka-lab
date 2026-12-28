@@ -101,6 +101,15 @@ npx cdk deploy
 npm run seed:test
 ```
 
+## Hard Lock / Unlock (Between Lab Sessions)
+
+Keep the portal deployed (same CloudFront URL, Cognito admin account, and student roster) while making it physically impossible to launch any EC2 instance:
+
+```bash
+npm run lock    # Removes ec2:RunInstances & iam:PassRole IAM rights, removes POST /api/student/instance, sets student Lambda concurrency to 0
+npm run unlock  # Restores EC2 Spot launches (~30s stack update)
+```
+
 After deployment, run the command printed in the `CreateAdminUserCommand` stack output to provision your single Cognito admin account, sign in at `AdminConsoleUrl` (`/admin`) to enroll MFA, and upload your student CSV roster (`email,student_number[,full_name]`).
 
 ## Local Verification
