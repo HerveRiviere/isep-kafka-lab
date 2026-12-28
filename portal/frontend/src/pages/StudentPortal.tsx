@@ -328,7 +328,7 @@ export function StudentPortal() {
                   disabled={loading}
                 >
                   {loading ? <Loader2 size={18} className="spin" /> : <Play size={18} />}
-                  {loading ? 'Launching...' : 'Start My Amazon DCV Instance'}
+                  {loading ? 'Launching...' : 'Start my Kafka lab instance'}
                 </button>
               )}
             </div>
